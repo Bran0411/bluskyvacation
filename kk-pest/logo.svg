@@ -12,8 +12,8 @@
   </defs>
   <rect width="120" height="100" rx="10" fill="#ffffff"/>
   <!-- green K -->
-  <rect x="9" y="11" width="12" height="78" fill="#12994a"/>
-  <path transform="translate(-1.2 0)" d="M60 11 A39 39 0 0 0 60 89 L60 79 A29 29 0 0 1 60 21 Z" fill="#12994a"/>
+  <rect x="9" y="11" width="12" height="78" fill="#2f8c53"/>
+  <path transform="translate(-1.2 0)" d="M60 11 A39 39 0 0 0 60 89 L60 79 A29 29 0 0 1 60 21 Z" fill="#2f8c53"/>
   <!-- black mirrored K -->
   <rect x="99" y="11" width="12" height="78" fill="#161816"/>
   <path transform="translate(1.2 0)" d="M60 11 A39 39 0 0 1 60 89 L60 79 A29 29 0 0 0 60 21 Z" fill="#161816"/>

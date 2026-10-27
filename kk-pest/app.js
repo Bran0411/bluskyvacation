@@ -44,7 +44,7 @@ const waLink = (phone, text) => `https://wa.me/${waNumber(phone)}?text=${encodeU
 const PESTS = ['Cockroach', 'Rodent', 'Ant', 'Termite (Drywood)', 'Termite (Subterranean)', 'Gecko', 'Bird', 'Mosquito', 'Fly', 'Bed Bug', 'Stored Product Pest', 'Bees / Wasps'];
 const CUSTOMER_TYPES = ['Residential', 'Commercial', 'F&B', 'Hospitality / Resort', 'Industrial / Warehouse', 'Healthcare', 'Education', 'Government'];
 const CUSTOMER_STATUS = ['Active', 'Prospect', 'Inactive'];
-const JOB_TYPES = ['Routine Service', 'Inspection / Survey', 'Treatment', 'Callback / Complaint', 'Termite Treatment', 'Fogging', 'One-off Service'];
+const JOB_TYPES = ['Routine Service', 'Inspection / Survey', 'Treatment', 'Callback / Complaint', 'Termite Treatment', 'Termite Baiting', 'Soil Treatment (Pre-construction)', 'Fogging', 'One-off Service'];
 const JOB_STATUS = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const STATION_TYPES = ['Rodent Bait Station', 'Rodent Glue Board', 'Rodent Snap Trap', 'Insect Light Trap', 'Termite Bait Station', 'Cockroach Monitor', 'Bird Deterrent'];
 const STATION_RESULTS = ['No Activity', 'Bait Eaten (Partial)', 'Bait Eaten (Full)', 'Catch', 'Droppings / Signs', 'Damaged', 'Missing', 'Inaccessible', 'Replaced'];
@@ -60,9 +60,11 @@ const FREQ = {
   yearly: { label: 'Yearly', months: 12, perYear: 1 },
   once: { label: 'One-off', perYear: 1 },
 };
-const TECH_COLORS = ['#12994a', '#2563eb', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
+const TECH_COLORS = ['#2f8c53', '#2563eb', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
 /* Brand logo, embedded so it also works in printouts and offline */
-const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" role="img" aria-label="KK Pest Control"><defs><radialGradient id="kkLens" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#e4e6e5"/><stop offset="1" stop-color="#b9bdbb"/></radialGradient><linearGradient id="kkBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6cf4a"/><stop offset="1" stop-color="#c8901a"/></linearGradient></defs><rect width="120" height="100" rx="10" fill="#ffffff"/><rect x="9" y="11" width="12" height="78" fill="#12994a"/><path transform="translate(-1.2 0)" d="M60 11 A39 39 0 0 0 60 89 L60 79 A29 29 0 0 1 60 21 Z" fill="#12994a"/><rect x="99" y="11" width="12" height="78" fill="#161816"/><path transform="translate(1.2 0)" d="M60 11 A39 39 0 0 1 60 89 L60 79 A29 29 0 0 0 60 21 Z" fill="#161816"/><circle cx="60" cy="50" r="25" fill="url(#kkLens)"/><g stroke="#161816" stroke-width="1.4" stroke-linecap="round"><line x1="60" y1="23" x2="60" y2="36"/><line x1="60" y1="64" x2="60" y2="77"/><line x1="33" y1="50" x2="46" y2="50"/><line x1="74" y1="50" x2="87" y2="50"/></g><g transform="translate(61 51) rotate(28)"><g fill="none" stroke="#9a6a10" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -3 L-11 -9 L-15 -12"/><path d="M-7 3 L-11 9 L-15 12"/><path d="M-4 -3 L-2 -10 L1 -14"/><path d="M-4 3 L-2 10 L1 14"/><path d="M-1 -3 L5 -9 L9 -12"/><path d="M-1 3 L5 9 L9 12"/><path d="M-16 -2 Q-19 -7 -24 -9"/><path d="M-16 2 Q-19 7 -24 9"/></g><ellipse cx="8" cy="0" rx="11.5" ry="5.6" fill="url(#kkBody)" stroke="#9a6a10" stroke-width="0.8"/><g fill="none" stroke="#a87412" stroke-width="0.9"><path d="M2 -5.2 Q3.2 0 2 5.2"/><path d="M6 -5.6 Q7.2 0 6 5.6"/><path d="M10 -5.4 Q11.2 0 10 5.4"/><path d="M14 -4.4 Q15 0 14 4.4"/></g><ellipse cx="-5" cy="0" rx="4.4" ry="3.6" fill="url(#kkBody)" stroke="#9a6a10" stroke-width="0.8"/><ellipse cx="-12.5" cy="0" rx="4.6" ry="4" fill="#5b3b10"/><path d="M-16.5 -1.6 Q-20 -2.5 -20.5 0 M-16.5 1.6 Q-20 2.5 -20.5 0" fill="none" stroke="#2a1a05" stroke-width="1.1" stroke-linecap="round"/></g></svg>';
+const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" role="img" aria-label="KK Pest Control"><defs><radialGradient id="kkLens" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#e4e6e5"/><stop offset="1" stop-color="#b9bdbb"/></radialGradient><linearGradient id="kkBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6cf4a"/><stop offset="1" stop-color="#c8901a"/></linearGradient></defs><rect width="120" height="100" rx="10" fill="#ffffff"/><rect x="9" y="11" width="12" height="78" fill="#2f8c53"/><path transform="translate(-1.2 0)" d="M60 11 A39 39 0 0 0 60 89 L60 79 A29 29 0 0 1 60 21 Z" fill="#2f8c53"/><rect x="99" y="11" width="12" height="78" fill="#161816"/><path transform="translate(1.2 0)" d="M60 11 A39 39 0 0 1 60 89 L60 79 A29 29 0 0 0 60 21 Z" fill="#161816"/><circle cx="60" cy="50" r="25" fill="url(#kkLens)"/><g stroke="#161816" stroke-width="1.4" stroke-linecap="round"><line x1="60" y1="23" x2="60" y2="36"/><line x1="60" y1="64" x2="60" y2="77"/><line x1="33" y1="50" x2="46" y2="50"/><line x1="74" y1="50" x2="87" y2="50"/></g><g transform="translate(61 51) rotate(28)"><g fill="none" stroke="#9a6a10" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -3 L-11 -9 L-15 -12"/><path d="M-7 3 L-11 9 L-15 12"/><path d="M-4 -3 L-2 -10 L1 -14"/><path d="M-4 3 L-2 10 L1 14"/><path d="M-1 -3 L5 -9 L9 -12"/><path d="M-1 3 L5 9 L9 12"/><path d="M-16 -2 Q-19 -7 -24 -9"/><path d="M-16 2 Q-19 7 -24 9"/></g><ellipse cx="8" cy="0" rx="11.5" ry="5.6" fill="url(#kkBody)" stroke="#9a6a10" stroke-width="0.8"/><g fill="none" stroke="#a87412" stroke-width="0.9"><path d="M2 -5.2 Q3.2 0 2 5.2"/><path d="M6 -5.6 Q7.2 0 6 5.6"/><path d="M10 -5.4 Q11.2 0 10 5.4"/><path d="M14 -4.4 Q15 0 14 4.4"/></g><ellipse cx="-5" cy="0" rx="4.4" ry="3.6" fill="url(#kkBody)" stroke="#9a6a10" stroke-width="0.8"/><ellipse cx="-12.5" cy="0" rx="4.6" ry="4" fill="#5b3b10"/><path d="M-16.5 -1.6 Q-20 -2.5 -20.5 0 M-16.5 1.6 Q-20 2.5 -20.5 0" fill="none" stroke="#2a1a05" stroke-width="1.1" stroke-linecap="round"/></g></svg>';
+// Same mark without the white tile, for the wordmark lockup
+const LOGO_MARK_SRC = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG.replace('<rect width="120" height="100" rx="10" fill="#ffffff"/>', ''));
 const LOGO_SRC = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG);
 const PAY_METHODS = ['Bank Transfer', 'Cash', 'Cheque', 'DuitNow / QR', 'Card'];
 
@@ -74,7 +76,7 @@ function freshDB() {
     version: 1,
     firstRun: true,
     settings: {
-      company: 'KK Pest Control', regNo: '', licenseNo: '', address: 'Kota Kinabalu, Sabah', phone: '', email: '', website: '',
+      company: 'KK Pest Control', tagline: 'Serving Sabah Since 1991', regNo: '', licenseNo: '', address: 'Kota Kinabalu, Sabah', phone: '016-480 2332', email: '', website: '',
       bank: '', taxLabel: 'SST', taxRate: 0, paymentDays: 30, quoteValidDays: 30,
       quoteTerms: 'Prices quoted are valid for 30 days.\nService will be carried out by licensed technicians using pesticides registered with the Pesticides Board Malaysia.\nCallback service within the contract period is free of charge.',
       invoiceTerms: 'Payment due within 30 days. Please quote the invoice number as payment reference.',
@@ -213,7 +215,7 @@ function fieldHTML(f, v) {
     case 'checkbox':
       input = `<label class="check"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> ${esc(f.text || '')}</label>`; break;
     case 'color':
-      input = `<input id="${id}" name="${f.name}" type="color" value="${esc(v || '#12994a')}" style="height:38px;padding:3px">`; break;
+      input = `<input id="${id}" name="${f.name}" type="color" value="${esc(v || '#2f8c53')}" style="height:38px;padding:3px">`; break;
     default:
       input = `<input id="${id}" name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${req} ${f.step ? `step="${f.step}"` : ''} ${f.min != null ? `min="${f.min}"` : ''} placeholder="${esc(f.placeholder || '')}">`;
   }
@@ -303,7 +305,7 @@ function updateNavCounts() {
     contracts: db.contracts.filter(c => ['Expiring', 'Expired'].includes(contractState(c))).length,
   };
   $$('[data-count]').forEach(el => { const n = counts[el.dataset.count]; el.hidden = !n; el.textContent = n || ''; });
-  $('#brandSub').textContent = db.settings.company || 'Pest Control Management';
+  $('#brandLockup').innerHTML = brandLockup();
 }
 const ui = { weekStart: null, schedTech: '', jobFilter: 'upcoming', jobTech: '', reportCust: '', reportFrom: '', reportTo: '' };
 let afterRender = [];
@@ -697,6 +699,8 @@ function itemsEditor(kind, doc, locked) {
       <div class="grand"><span>Total</span><span>${money(t.total)}</span></div></div></div>`;
 }
 const SERVICE_PRESETS = [
+  { desc: 'Construction chemical soil treatment (pre-construction anti-termite)\nSoil treatment of building footprint before slab casting, per m²', qty: 100, price: 6 },
+  { desc: 'Termite prevention system — post-construction perimeter treatment', qty: 1, price: 1500 },
   { desc: 'General pest control — monthly service\nCockroach, ant & crawling insect treatment (spraying + gel baiting)', qty: 12, price: 180 },
   { desc: 'Rodent control programme — monthly service\nTamper-resistant bait stations, inspection & bait replenishment', qty: 12, price: 150 },
   { desc: 'Supply & install tamper-resistant rodent bait station', qty: 10, price: 35 },
@@ -884,6 +888,7 @@ function chemSummary(jobs) {
 /* ---------- Settings ---------- */
 const SETTINGS_FIELDS = [
   { name: 'company', label: 'Company name', required: true },
+  { name: 'tagline', label: 'Tagline', placeholder: 'Serving Sabah Since 1991' },
   { name: 'regNo', label: 'Company reg. no. (SSM)' },
   { name: 'licenseNo', label: 'Pest control licence no.' },
   { name: 'phone', label: 'Phone / WhatsApp', type: 'tel' },
@@ -922,9 +927,13 @@ VIEWS.settings = () => {
 /* ============================================================
  * Printable documents
  * ============================================================ */
+function brandLockup() {
+  const s = db.settings;
+  return `<div class="lockup"><img class="lockup-mark" src="${LOGO_MARK_SRC}" alt=""><div class="lockup-text"><div class="lockup-word">${esc((s.company || 'KK Pest Control').toUpperCase())}</div>${s.tagline ? `<div class="lockup-tag">${esc(s.tagline)}</div>` : ''}</div></div>`;
+}
 function docHeader(title, rightLines = []) {
   const s = db.settings;
-  return `<div class="doc-head"><div class="doc-co"><img class="mark" src="${LOGO_SRC}" alt=""><div><h1>${esc(s.company)}</h1>
+  return `<div class="doc-head"><div class="doc-co">${brandLockup()}<div>
     <p>${[s.regNo && `Reg. No. ${s.regNo}`, s.licenseNo && `Licence ${s.licenseNo}`].filter(Boolean).map(esc).join(' · ')}</p>
     <p>${esc(s.address).replace(/\n/g, '<br>')}</p><p>${[s.phone, s.email, s.website].filter(Boolean).map(esc).join(' · ')}</p></div></div>
     <div class="doc-title"><h2>${esc(title)}</h2>${rightLines.map(l => `<p>${l}</p>`).join('')}</div></div>`;
@@ -1434,7 +1443,8 @@ function buildDemo() {
   const prev = db;
   db = freshDB(); db.firstRun = false;
   db.settings = { ...db.settings, ...prev.settings, prefix: { ...db.settings.prefix, ...prev.settings.prefix } };
-  if (!prev.settings.phone) Object.assign(db.settings, { phone: '088-000 000', email: 'hello@kkpestcontrol.my', bank: 'Maybank 0000-0000-0000 · KK Pest Control' });
+  if (prev.settings.phone === '088-000 000') db.settings.phone = '016-480 2332';
+  if (!prev.settings.bank) Object.assign(db.settings, { bank: 'Maybank 0000-0000-0000 · KK Pest Control (demo — replace in Settings)' });
   const T = [['Azlan Yusof', 'Team Lead', '0128000101'], ['Jimmy Chong', 'Technician', '0138000102'], ['Farid Ahmad', 'Technician', '0198000103']]
     .map(([name, role, phone], i) => ({ id: uid(), name, role, phone, license: '', color: TECH_COLORS[i], active: true }));
   db.technicians = T;
@@ -1532,8 +1542,8 @@ function buildDemo() {
     j.invoiceId = inv.id; db.invoices.push(inv);
   });
 
-  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: cafe.id, date: addDays(t, -5), validUntil: addDays(t, 25), status: 'Sent', title: 'Café pest management programme (12 months)', scope: 'Site survey found cockroach activity at bar counter and rodent entry gaps at the back door. Proposed: monthly general pest control with 6 rodent bait stations and 1 insect light trap.', items: [{ ...SERVICE_PRESETS[0], price: 160 }, { ...SERVICE_PRESETS[2], qty: 6 }, { ...SERVICE_PRESETS[3] }], discount: 100, taxRate: 0, terms: db.settings.quoteTerms });
-  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: house.id, date: t, validUntil: addDays(t, 30), status: 'Draft', title: 'Drywood termite treatment', scope: 'Localised drywood termite infestation at bedroom door frame and kitchen cabinet.', items: [{ ...SERVICE_PRESETS[4] }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
+  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: cafe.id, date: addDays(t, -5), validUntil: addDays(t, 25), status: 'Sent', title: 'Café pest management programme (12 months)', scope: 'Site survey found cockroach activity at bar counter and rodent entry gaps at the back door. Proposed: monthly general pest control with 6 rodent bait stations and 1 insect light trap.', items: [{ ...SERVICE_PRESETS[2], price: 160 }, { ...SERVICE_PRESETS[4], qty: 6 }, { ...SERVICE_PRESETS[5] }], discount: 100, taxRate: 0, terms: db.settings.quoteTerms });
+  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: house.id, date: t, validUntil: addDays(t, 30), status: 'Draft', title: 'Drywood termite treatment', scope: 'Localised drywood termite infestation at bedroom door frame and kitchen cabinet.', items: [{ ...SERVICE_PRESETS[6] }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
   db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: ware.id, date: addMonths(t, -8), validUntil: addMonths(t, -7), status: 'Accepted', title: 'Warehouse rodent control', scope: '', items: [{ desc: 'Monthly rodent & crawling insect control', qty: 12, price: 520 }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
 
   const result = db; db = prev; return result;
@@ -1555,7 +1565,7 @@ document.addEventListener('keydown', e => {
   if (!$('#modal').hidden) closeModal(); else if ($('#print').classList.contains('show')) A.closePrint();
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
-$('#brandLogo').src = LOGO_SRC; $('#topLogo').src = LOGO_SRC;
+$('#topLogo').src = LOGO_SRC;
 { const fav = document.querySelector('link[rel="icon"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' })); fav.href = LOGO_SRC; }
 renderNav();
 route();
