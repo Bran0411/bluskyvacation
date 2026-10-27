@@ -31,6 +31,14 @@
     color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+    --bg: #0d1513; --surface: #14201d; --surface-2: #182723; --border: #263a35;
+    --text: #e4eeeb; --muted: #95aaa4; --primary: #2bb3a3; --primary-ink: #04201c; --primary-soft: #143a35;
+    --side: #0a1916; --side-ink: #b9d2cb; --side-active: #16332e;
+    --ok: #4ade80; --ok-soft: #12301f; --warn: #fbbf24; --warn-soft: #33270e;
+    --bad: #f87171; --bad-soft: #3a1717; --info: #93b4ff; --info-soft: #18244a; --neutral-soft: #1d2b28;
+    color-scheme: dark;
+  }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
@@ -231,6 +239,10 @@ input[type="checkbox"] { width: auto; }
 
 /* ---------- Print documents ---------- */
 #print { display: none; }
+#print.show { display: block; position: fixed; inset: 0; z-index: 55; overflow-y: auto; background: rgba(5, 20, 17, .65); padding: 16px; }
+#print.show .doc { max-width: 820px; margin: 0 auto 16px; padding: 28px; border-radius: 6px; overflow-x: auto; }
+.print-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: flex-end; max-width: 820px; margin: 0 auto 10px; }
+@media (max-width: 600px) { #print.show { padding: 8px; } #print.show .doc { padding: 14px; } #print.show .doc-head { flex-direction: column; } #print.show .doc-title { text-align: left; } #print.show .doc .meta, #print.show .doc .sign { grid-template-columns: 1fr; } }
 .doc { font-family: "Helvetica Neue", Arial, sans-serif; color: #111; font-size: 12px; line-height: 1.45; background: #fff; }
 .doc-head { display: flex; justify-content: space-between; gap: 20px; border-bottom: 3px solid #0f766e; padding-bottom: 12px; margin-bottom: 14px; }
 .doc-co { display: flex; gap: 12px; }
@@ -265,7 +277,9 @@ input[type="checkbox"] { width: auto; }
   @page { size: A4; margin: 14mm; }
   body { background: #fff; }
   #app, #modal, #toasts { display: none !important; }
-  #print { display: block; }
+  #print, #print.show { display: block; position: static; padding: 0; background: none; overflow: visible; }
+  #print.show .doc { padding: 0; max-width: none; margin: 0; }
+  .print-bar { display: none !important; }
   .doc { page-break-after: always; }
   .doc:last-child { page-break-after: auto; }
   .doc tr { page-break-inside: avoid; }

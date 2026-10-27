@@ -304,8 +304,12 @@ function updateNavCounts() {
 }
 const ui = { weekStart: null, schedTech: '', jobFilter: 'upcoming', jobTech: '', reportCust: '', reportFrom: '', reportTo: '' };
 let afterRender = [];
+// Route state is kept in memory and mirrored to the URL hash when the browser allows it,
+// so the app also works inside sandboxed frames that do not pass hash paths.
+const pathOf = h => String(h || '').replace(/^#\/?/, '');
+let curPath = pathOf(location.hash);
 function route() {
-  const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
+  const [name, id] = curPath.split('/');
   const view = VIEWS[name] ? name : 'dashboard';
   afterRender = [];
   let out;
@@ -320,7 +324,11 @@ function route() {
   A.toggleNav(false);
 }
 const rerender = () => { const y = window.scrollY; route(); window.scrollTo(0, y); };
-const go = h => { if (location.hash === h) rerender(); else location.hash = h; };
+const go = h => {
+  curPath = pathOf(h);
+  try { if (location.hash !== h) history.pushState(null, '', h); } catch { /* sandboxed frame */ }
+  route(); window.scrollTo(0, 0);
+};
 
 /* ============================================================
  * Views
@@ -890,7 +898,8 @@ const SETTINGS_FIELDS = [
 ];
 VIEWS.settings = () => {
   const s = db.settings;
-  const size = new Blob([localStorage.getItem(STORE_KEY) || '']).size;
+  let size = 0;
+  try { size = new Blob([localStorage.getItem(STORE_KEY) || '']).size; } catch { /* storage blocked */ }
   return {
     title: 'Settings',
     body: `<div class="card"><h3>Company profile <span class="muted small" style="font-weight:500">appears on reports, quotations and invoices</span></h3>
@@ -919,9 +928,9 @@ function docHeader(title, rightLines = []) {
 }
 const docFoot = () => `<div class="foot">${esc(db.settings.company)} · Generated ${esc(new Date().toLocaleString('en-MY'))}</div>`;
 function printHTML(html) {
-  $('#print').innerHTML = html;
-  const imgs = $$('#print img').filter(i => !i.complete);
-  Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(() => window.print(), 50));
+  const el = $('#print');
+  el.innerHTML = `<div class="print-bar">${btn('Close', 'A.closePrint()')}${btn('Print / Save as PDF', 'window.print()', 'btn-primary', 'print')}</div>${html}`;
+  el.classList.add('show'); el.scrollTop = 0;
 }
 function serviceReportHTML(j) {
   const c = byId('customers', j.customerId) || {}, t = tech(j.techId) || {};
@@ -1009,6 +1018,7 @@ function trendReportHTML(customerId, from, to) {
 const A = window.A = {
   toggleNav(force) { document.body.classList.toggle('nav-open', force ?? !document.body.classList.contains('nav-open')); },
   closeModal,
+  closePrint() { const el = $('#print'); el.classList.remove('show'); el.innerHTML = ''; },
   dismissWelcome() { db.firstRun = false; save(); rerender(); },
   loadDemo() {
     const run = () => { db = buildDemo(); save(); toast('Demo data loaded'); go('#/dashboard'); };
@@ -1352,7 +1362,9 @@ const A = window.A = {
         const data = JSON.parse(reader.result);
         if (!Array.isArray(data.customers) || !Array.isArray(data.jobs)) throw new Error('Not a KK PestOps backup file');
         confirmBox(`Import backup with ${data.customers.length} customers and ${data.jobs.length} jobs? This replaces all current data.`, () => {
-          localStorage.setItem(STORE_KEY, JSON.stringify(data)); db = loadDB(); save(); toast('Backup imported'); go('#/dashboard');
+          const base = freshDB();
+          db = { ...base, ...data, settings: { ...base.settings, ...data.settings, prefix: { ...base.settings.prefix, ...(data.settings || {}).prefix } }, counters: { ...base.counters, ...data.counters } };
+          save(); toast('Backup imported'); go('#/dashboard');
         }, 'Import');
       } catch (e) { toast('Import failed: ' + e.message, 'error'); }
     };
@@ -1527,8 +1539,18 @@ function buildDemo() {
 /* ============================================================
  * Boot
  * ============================================================ */
-window.addEventListener('hashchange', route);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+const syncFromURL = () => { const p = pathOf(location.hash); if (p !== curPath) { curPath = p; route(); } };
+window.addEventListener('hashchange', syncFromURL);
+window.addEventListener('popstate', syncFromURL);
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (!a || e.ctrlKey || e.metaKey) return;
+  e.preventDefault(); go(a.getAttribute('href'));
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#modal').hidden) closeModal(); else if ($('#print').classList.contains('show')) A.closePrint();
+});
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 renderNav();
 route();
