@@ -45,5 +45,8 @@ Until step 4 is done, the office system runs on one device only (data saved in t
 - **Face clock-in** stores biometric data, which Malaysia's PDPA treats as sensitive. Technicians give consent in the app. Delete their face data when they leave (Attendance → Delete face data).
   - Matching runs on the phone and the database forces doubtful clock-ins to "pending" for your approval. Treat it as a strong deterrent with an audit trail, not bank-grade identity checking.
 - **Location** is shared only while a technician is clocked in and the app is open.
+  - The **Live Map** shows who is on duty, driving or at a customer, plus today's jobs. Tap a technician to see where they are, their jobs and commission today, replay today's route with the time slider, or get directions to them.
+  - For "At customer" to work, give customers a map location: on the customer page, tap **Find on map**.
+  - Old links to `admin.html` open the live map.
 - **Backups:** Supabase keeps your data in the cloud. Use Settings → Export backup monthly for your own copy.
 - **Logo:** to change it, replace `logo-512.png`, `logo-192.png`, `logo-sm.png` and `logo-mark.png`, keeping the same names and sizes.

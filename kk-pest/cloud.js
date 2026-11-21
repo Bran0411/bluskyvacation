@@ -542,7 +542,7 @@ function techStatus(t) {
   const kmh = l && l.speed != null ? l.speed * 3.6 : 0;
   if (!c || c.kind === 'out') return { k: 'off', label: 'Off duty', color: '#9aa5b5', l };
   if (!l || Date.now() - new Date(l.updated_at) > 10 * 60000) return { k: 'lost', label: 'No signal', color: '#dc2626', l };
-  if (near) return { k: 'job', label: 'At ' + jobClient(near.j), color: '#dfa225', l };
+  if (near) return { k: 'job', label: 'At ' + jobClient(near.j), color: '#dfa225', l, near: near.j };
   if (kmh > 8) return { k: 'drive', label: `Driving · ${Math.round(kmh)} km/h`, color: '#038443', l };
   return { k: 'idle', label: 'Stopped', color: '#2563eb', l };
 }
@@ -556,18 +556,19 @@ function loadLeaflet() {
 function liveView() {
   afterRender.push(async () => {
     try { await loadLeaflet(); } catch { $('#map').innerHTML = empty('The map could not load. Check your internet connection.'); return; }
-    lmap?.remove(); techMk = {}; jobLayer = null;
+    lmap?.remove(); techMk = {}; jobLayer = null; trail = null; scrubMk = null; trailPts = [];
     lmap = L.map('map', { zoomControl: false }).setView(CFG.MAP_CENTER || [5.9804, 116.0735], 12);
     L.control.zoom({ position: 'topright' }).addTo(lmap);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(lmap);
     drawLive();
     const pts = Object.values(CLOUD.locs).map(l => [l.lat, l.lng]);
     if (pts.length) lmap.fitBounds(pts, { maxZoom: 15, padding: [60, 60] });
+    if (selTech) drawDetail();
   });
   return {
     title: 'Live Map',
     actions: btn('Fit all', 'A.fitLive()', '', 'pin'),
-    body: `<div class="live-chips" id="liveChips"></div><div class="livewrap"><div id="map"></div></div><div class="live-dock" id="liveDock"></div>`,
+    body: `<div class="live-chips" id="liveChips"></div><div class="livewrap"><div id="map"></div><div class="live-detail" id="liveDetail" hidden></div></div><div class="live-dock" id="liveDock"></div>`,
   };
 }
 function drawLive() {
@@ -593,6 +594,80 @@ function drawLive() {
     if (techMk[t.id]) techMk[t.id].setLatLng([s.l.lat, s.l.lng]).setIcon(ic);
     else techMk[t.id] = L.marker([s.l.lat, s.l.lng], { icon: ic, zIndexOffset: 1000 }).addTo(lmap).on('click', () => A.pickTech(t.id));
   });
+  if (selTech) updateDetail();
+}
+
+/* Selected technician: where they are, today's work, and today's route with a time slider */
+let trail = null, trailPts = [], scrubMk = null;
+const geoCache = {};
+async function placeName(l) {
+  const k = l.lat.toFixed(3) + ',' + l.lng.toFixed(3);
+  if (k in geoCache) return geoCache[k];
+  try { const r = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=${l.lat}&lon=${l.lng}`)).json(); geoCache[k] = (r.name || r.display_name || '').split(',').slice(0, 3).join(','); } catch { geoCache[k] = ''; }
+  return geoCache[k];
+}
+// Keep markers clear of the technician panel (bottom-left on wide screens, bottom on phones)
+function mapPad() {
+  const d = $('#liveDetail'), m = $('#map');
+  if (!d || d.hidden || !m) return { padding: [60, 60] };
+  return m.clientWidth > 720 ? { paddingTopLeft: [d.offsetWidth + 40, 50], paddingBottomRight: [60, 50] } : { paddingTopLeft: [40, 40], paddingBottomRight: [40, d.offsetHeight + 30] };
+}
+function clearTrail() { trail?.remove(); trail = null; scrubMk?.remove(); scrubMk = null; trailPts = []; }
+function drawDetail() {
+  const el = $('#liveDetail');
+  if (!el) return;
+  const t = selTech && byId('technicians', selTech);
+  if (!t) { el.hidden = true; return; }
+  const l = CLOUD.locs[t.id];
+  el.hidden = false;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><b style="font-size:16px">${esc(t.name)}</b><div id="ldStatus" style="font-weight:700;font-size:13px"></div></div><button class="icon-btn" onclick="A.pickTech('')" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="ldPlace" class="small" style="margin:6px 0;color:var(--muted)"></div>
+    <div class="ld-grid"><div><span>Last update</span><b id="ldLast"></b></div><div><span>Jobs today</span><b id="ldJobs"></b></div><div><span>Commission</span><b id="ldPay"></b></div></div>
+    <div id="ldJob" class="small" style="margin-top:8px"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${l ? btn(trail ? 'Hide route' : "Show today's route", 'A.toggleTrail()', 'btn-sm') + linkBtn('Directions to them', `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}`, 'btn-sm', 'pin', true) : ''}${t.phone ? linkBtn('WhatsApp', waLink(t.phone, `Hi ${t.name.split(' ')[0]}, `), 'btn-sm', 'wa', true) : ''}</div>
+    <div id="ldScrub" style="margin-top:8px"></div>`;
+  if (trail && trailPts.length) {
+    $('#ldScrub').innerHTML = `<input id="ldRange" type="range" min="0" max="${trailPts.length - 1}" value="${trailPts.length - 1}" style="padding:0"><div id="ldRangeLbl" class="muted small"></div>`;
+    const mv = i => {
+      const p = trailPts[i];
+      scrubMk ||= L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 3, fillColor: t.color, fillOpacity: 1 }).addTo(lmap);
+      scrubMk.setLatLng([p.lat, p.lng]);
+      $('#ldRangeLbl').textContent = new Date(p.at).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' }) + (p.speed != null && p.speed * 3.6 > 3 ? ` · ${Math.round(p.speed * 3.6)} km/h` : ' · stopped');
+    };
+    $('#ldRange').oninput = e => mv(+e.target.value);
+    mv(trailPts.length - 1);
+  }
+  updateDetail();
+}
+function updateDetail() {
+  const t = selTech && byId('technicians', selTech);
+  if (!t || !$('#ldStatus')) return;
+  const s = techStatus(t), l = s.l;
+  const mine = db.jobs.filter(j => j.techId === t.id && j.date === today() && j.status !== 'Cancelled'), done = mine.filter(j => j.status === 'Completed');
+  const active = mine.find(j => j.status === 'In Progress');
+  $('#ldStatus').style.color = s.color; $('#ldStatus').textContent = '● ' + s.label;
+  $('#ldLast').textContent = l ? timeAgo(l.updated_at) : '—';
+  $('#ldJobs').textContent = `${done.length}/${mine.length}`;
+  $('#ldPay').textContent = money(sum(done, jobPay));
+  $('#ldJob').innerHTML = active ? `Working on <a href="#/job/${active.id}">${esc(active.no)} · ${esc(jobClient(active))}</a>` : mine.filter(j => j.status === 'Scheduled').length ? `Next: ${esc(jobClient(mine.find(j => j.status === 'Scheduled')))}` : '';
+  const pl = $('#ldPlace');
+  if (!l) pl.textContent = 'No location yet. Location is shared only while clocked in with the app open.';
+  else if (s.near) pl.textContent = '📍 ' + (s.near.address || jobClient(s.near));
+  else { pl.textContent = '📍 Finding place…'; placeName(l).then(n => { if ($('#ldPlace') === pl) pl.textContent = n ? '📍 Near ' + n : `📍 ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)}`; }); }
+}
+async function toggleTrail() {
+  if (trail) { clearTrail(); return drawDetail(); }
+  const { data } = await CLOUD.sb.from('location_log').select('lat,lng,at,speed').eq('tech_id', selTech).gte('at', dayStartISO()).order('at').limit(3000);
+  trailPts = data || [];
+  const t = byId('technicians', selTech);
+  if (trailPts.length < 2) { trailPts = []; $('#ldScrub').innerHTML = '<span class="muted small">No route recorded yet today.</span>'; return; }
+  const pts = trailPts.map(p => [p.lat, p.lng]);
+  trail = L.layerGroup([
+    L.polyline(pts, { color: t.color, weight: 5, opacity: 0.85 }),
+    L.circleMarker(pts[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#038443', fillOpacity: 1 }).bindTooltip('Start ' + new Date(trailPts[0].at).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })),
+  ]).addTo(lmap);
+  drawDetail();
+  lmap.fitBounds([...pts, [CLOUD.locs[selTech]?.lat ?? pts.at(-1)[0], CLOUD.locs[selTech]?.lng ?? pts.at(-1)[1]]], mapPad());
 }
 
 /* ───────── Attendance & face approvals ───────── */
@@ -688,7 +763,8 @@ Object.assign(A, {
   },
   reviewSet(id, s) { const j = byId('jobs', id); j.reviewStatus = s; save(); toast(s === 'approved' ? 'Review approved. Bonus added to commission.' : 'Review rejected.'); rerender(); },
   fitLive() { const pts = Object.values(CLOUD.locs).map(l => [l.lat, l.lng]); if (lmap && pts.length) lmap.fitBounds(pts, { maxZoom: 15, padding: [60, 60] }); },
-  pickTech(id) { selTech = id; const l = CLOUD.locs[id]; if (lmap && l) lmap.flyTo([l.lat, l.lng], 16, { duration: 0.8 }); drawLive(); },
+  pickTech(id) { selTech = id || null; clearTrail(); drawLive(); drawDetail(); const l = CLOUD.locs[id]; if (lmap && l) lmap.flyToBounds([[l.lat, l.lng], [l.lat, l.lng]], { ...mapPad(), maxZoom: 16, duration: 0.8 }); },
+  toggleTrail,
   attDay(v) { attDay = v; rerender(); },
   async faceSet(id, a) {
     const run = async () => {

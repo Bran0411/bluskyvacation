@@ -624,6 +624,7 @@ VIEWS.customer = id => {
       <dt>Type</dt><dd>${esc(c.type)}</dd><dt>Contact person</dt><dd>${esc(c.contact || '—')}</dd>
       <dt>Phone</dt><dd>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a target="_blank" rel="noopener" href="${waLink(c.phone, `Hi ${c.contact || ''}, `)}">WhatsApp</a>` : '—'}</dd>
       <dt>Email</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '—'}</dd><dt>Address</dt><dd>${esc(c.address || '—')}</dd>
+      <dt>Map location</dt><dd>${c.lat && c.lng ? `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${esc(c.lat)},${esc(c.lng)}">${esc(c.lat)}, ${esc(c.lng)}</a>` : '<span class="muted">Not set</span>'} ${c.address ? btn('Find on map', `A.geocodeCustomer('${c.id}')`, 'btn-sm', 'pin') : ''}</dd>
       <dt>Billing</dt><dd>${esc(c.billingName || c.name)}${c.regNo ? ` (${esc(c.regNo)})` : ''}</dd>
       <dt>Notes</dt><dd style="white-space:pre-wrap">${esc(c.notes || '—')}</dd></dl></div>
       <div class="card"><h3>At a glance</h3><dl class="dl"><dt>Total services</dt><dd>${jobs.filter(j => j.status === 'Completed').length}</dd><dt>Stations</dt><dd>${stations.filter(s => s.active).length} active</dd>
@@ -1075,6 +1076,8 @@ const A = window.A = {
         { name: 'email', label: 'Email', type: 'email' },
         { name: 'regNo', label: 'Company reg. no.' },
         { name: 'address', label: 'Service address', type: 'textarea', rows: 2 },
+        { name: 'lat', label: 'Map latitude', placeholder: 'e.g. 5.9512', hint: 'Optional. Lets the live map show when a technician is on site.' },
+        { name: 'lng', label: 'Map longitude', placeholder: 'e.g. 116.0461', hint: 'Use "Find on map" on the customer page, or right-click the spot in Google Maps and copy the numbers.' },
         { name: 'billingName', label: 'Billing name (if different)', full: true },
         { name: 'notes', label: 'Notes (access, parking, key contact hours…)', type: 'textarea', rows: 2 },
       ],
@@ -1085,6 +1088,16 @@ const A = window.A = {
         save(); toast('Customer saved'); rerender();
       },
     });
+  },
+  async geocodeCustomer(id) {
+    const c = byId('customers', id);
+    toast('Searching for the address…');
+    try {
+      const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=my&q=' + encodeURIComponent(c.address))).json();
+      if (!r[0]) return toast('Address not found. Enter the coordinates with Edit (right-click the spot in Google Maps to copy them).', 'error');
+      c.lat = (+r[0].lat).toFixed(6); c.lng = (+r[0].lon).toFixed(6);
+      save(); toast('Map location set: ' + r[0].display_name.split(',').slice(0, 3).join(',')); rerender();
+    } catch { toast('Lookup failed. Enter the coordinates with Edit.', 'error'); }
   },
   customerDelete(id) {
     const linked = db.jobs.some(j => j.customerId === id) || db.invoices.some(i => i.customerId === id);
