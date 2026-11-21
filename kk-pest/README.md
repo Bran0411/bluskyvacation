@@ -4,8 +4,8 @@ One system, two apps, one shared database:
 
 | App | Who | Open |
 |---|---|---|
-| **Office system** (`index.html`) | You and office staff, on a computer | `…/kk-pest/` |
-| **Technician app** (`tech.html`) | Technicians, on their phones | `…/kk-pest/tech.html` |
+| **Office system** (`index.html`) | You and office staff, on a computer | https://app.kkpestctrl.com/ |
+| **Technician app** (`tech.html`) | Technicians, on their phones | https://app.kkpestctrl.com/tech.html |
 
 **Office system:** dashboard, schedule, customers and bait stations, contracts with auto-scheduled visits, quotations, invoices, chemical stock, reports (including the pest activity trend report), **live technician map**, **attendance and face clock-in approvals**, **commission and payment checks**, technician accounts and commission rates.
 
@@ -25,8 +25,13 @@ How a job flows: the office creates the job, or it's scheduled automatically fro
    - If you already set up the earlier KK Pest Control Field app, running it upgrades that database and keeps its data.
 3. **Email confirmation:** go to Authentication → Providers → Email and turn off **Confirm email**.
 4. **Config:** go to Project Settings → API. Copy the **Project URL** and the **anon public** key into `config.js`.
-5. **Upload:** put the whole `kk-pest` folder on the website, using GitHub → Add file → Upload files. https is required for the camera and GPS, and blueskv.com already has it.
-6. **Owner account:** open `…/kk-pest/` and click **First time? Create the owner account**. The first account created becomes the administrator.
+5. **Put it online at app.kkpestctrl.com** (free, with GitHub Pages):
+   1. On GitHub, create a new repository named `kkpestctrl-app`.
+   2. **Add file → Upload files**, and drag in *everything inside* this folder, including the `CNAME` file. Then commit.
+   3. Go to **Settings → Pages**. Under Source, choose **Deploy from a branch**, then **main** / **(root)**, and Save.
+   4. At your domain registrar, add a DNS record: type **CNAME**, name **app**, value **bran0411.github.io**.
+   5. Back in Settings → Pages, wait for the domain check to pass, then tick **Enforce HTTPS**. This can take up to an hour. https is required for the camera and GPS.
+6. **Owner account:** open https://app.kkpestctrl.com/ and click **First time? Create the owner account**. The first account created becomes the administrator.
 7. **Technicians:** in the office system, go to **Technicians → Add technician** and enter their name, username and PIN (6+ digits). Give them the technician app link with their username and PIN. On their phone: Share → **Add to Home Screen**.
 
 Until step 4 is done, the office system runs on one device only (data saved in the browser), as it did before.
