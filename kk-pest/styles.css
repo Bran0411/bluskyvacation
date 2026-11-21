@@ -9,7 +9,7 @@
   --primary: #237f47;
   --brand-green: #2f8c53;
   --brand-red: #c8373a;
-  --font-brand: "Bebas Neue", "Oswald", Impact, "Arial Narrow", sans-serif;
+  --font-brand: "Bebas Neue", "Oswald", "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
   --font-script: "Kaushan Script", "Brush Script MT", cursive;
   --primary-ink: #ffffff;
   --primary-soft: #e4f4ea;
@@ -58,7 +58,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #app { display: flex; min-height: 100vh; }
 #sidebar { width: 236px; background: var(--side); color: var(--side-ink); display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 30; transition: transform .2s; }
 .brand { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px 10px; }
-.brand-plate { background: #f1ede6; border-radius: 10px; padding: 10px 12px; }
+.brand-plate { background: #fff; border-radius: 10px; padding: 10px 12px; overflow: hidden; }
 .brand-plate .lockup { gap: 6px; }
 .brand-plate .lockup-mark { width: 40px; height: 33px; }
 .brand-plate .lockup-word { font-size: 20.5px; }
@@ -68,7 +68,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* Brand lockup: mark + wordmark + tagline (as on the business card) */
 .lockup { display: flex; align-items: center; gap: 8px; color: #161816; }
 .lockup-mark { width: 52px; height: 43px; flex: none; display: block; }
-.lockup-text { min-width: 0; line-height: 1; }
+.lockup-text { min-width: 0; line-height: 1; overflow: hidden; }
 .lockup-word { font-family: var(--font-brand); font-size: 25px; letter-spacing: .02em; color: #2f8c53; white-space: nowrap; }
 .lockup-tag { font-family: var(--font-script); font-size: 12px; color: #c8373a; margin-top: 3px; white-space: nowrap; }
 .brand-mark { width: 52px; height: 44px; flex: none; display: block; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
@@ -309,3 +309,31 @@ input[type="checkbox"] { width: auto; }
   .doc:last-child { page-break-after: auto; }
   .doc tr { page-break-inside: avoid; }
 }
+
+/* ---------- Cloud: sign-in, sync status, live map ---------- */
+#gate { position: fixed; inset: 0; z-index: 70; background: var(--bg); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+#gate[hidden] { display: none; }
+.gate-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 28px; width: min(400px, 100%); display: grid; gap: 10px; }
+.gate-card .lockup { background: #fff; border-radius: 10px; padding: 10px 12px; justify-self: start; }
+.gate-card h2 { margin: 8px 0 0; font-size: 20px; }
+.gate-card p { margin: 0; }
+.gate-form { display: grid; gap: 10px; }
+.gate-err { color: var(--bad); font-size: 13px; min-height: 18px; }
+.sync { font-weight: 650; margin-bottom: 4px; }
+.sync::before { content: "●"; margin-right: 6px; }
+.sync-idle::before { color: #4ade80; }
+.sync-pending::before, .sync-saving::before { color: var(--gold); }
+.sync-error { color: #fca5a5; }
+.sync-error::before { color: #f87171; }
+.livewrap { height: calc(100vh - 290px); min-height: 380px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
+#map { height: 100%; width: 100%; }
+.live-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.live-dock { display: flex; gap: 10px; overflow-x: auto; padding: 12px 0 4px; }
+.tcard { flex: none; display: flex; gap: 10px; align-items: center; text-align: left; min-width: 230px; background: var(--surface); border: 2px solid var(--border); border-radius: 12px; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
+.tcard.sel { border-color: var(--primary); }
+.avi { width: 40px; height: 40px; border-radius: 50%; color: #fff; font-weight: 800; display: grid; place-items: center; flex: none; font-size: 14px; }
+.map-av { text-align: center; width: 64px; }
+.map-av .avi { margin: 0 auto; }
+.map-name, .map-site { display: inline-block; background: #fff; color: #111; border-radius: 8px; padding: 1px 7px; font-size: 11px; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.3); white-space: nowrap; margin-top: 3px; }
+.map-site { transform: translate(-50%, -120%); }
+.att-img { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; display: block; }

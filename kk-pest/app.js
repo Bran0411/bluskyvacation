@@ -10,7 +10,7 @@ const STORE_KEY = 'kkpestops.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const uid = () => window.crypto?.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseISO = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
@@ -61,11 +61,9 @@ const FREQ = {
   once: { label: 'One-off', perYear: 1 },
 };
 const TECH_COLORS = ['#2f8c53', '#2563eb', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#65a30d', '#db2777'];
-/* Brand logo, embedded so it also works in printouts and offline */
-const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" role="img" aria-label="KK Pest Control"><defs><radialGradient id="kkLens" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#e4e6e5"/><stop offset="1" stop-color="#b9bdbb"/></radialGradient><linearGradient id="kkBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6cf4a"/><stop offset="1" stop-color="#c8901a"/></linearGradient></defs><rect width="120" height="100" rx="10" fill="#ffffff"/><rect x="9" y="11" width="12" height="78" fill="#2f8c53"/><path transform="translate(-1.2 0)" d="M60 11 A39 39 0 0 0 60 89 L60 79 A29 29 0 0 1 60 21 Z" fill="#2f8c53"/><rect x="99" y="11" width="12" height="78" fill="#161816"/><path transform="translate(1.2 0)" d="M60 11 A39 39 0 0 1 60 89 L60 79 A29 29 0 0 0 60 21 Z" fill="#161816"/><circle cx="60" cy="50" r="25" fill="url(#kkLens)"/><g stroke="#161816" stroke-width="1.4" stroke-linecap="round"><line x1="60" y1="23" x2="60" y2="36"/><line x1="60" y1="64" x2="60" y2="77"/><line x1="33" y1="50" x2="46" y2="50"/><line x1="74" y1="50" x2="87" y2="50"/></g><g transform="translate(61 51) rotate(28)"><g fill="none" stroke="#9a6a10" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -3 L-11 -9 L-15 -12"/><path d="M-7 3 L-11 9 L-15 12"/><path d="M-4 -3 L-2 -10 L1 -14"/><path d="M-4 3 L-2 10 L1 14"/><path d="M-1 -3 L5 -9 L9 -12"/><path d="M-1 3 L5 9 L9 12"/><path d="M-16 -2 Q-19 -7 -24 -9"/><path d="M-16 2 Q-19 7 -24 9"/></g><ellipse cx="8" cy="0" rx="11.5" ry="5.6" fill="url(#kkBody)" stroke="#9a6a10" stroke-width="0.8"/><g fill="none" stroke="#a87412" stroke-width="0.9"><path d="M2 -5.2 Q3.2 0 2 5.2"/><path d="M6 -5.6 Q7.2 0 6 5.6"/><path d="M10 -5.4 Q11.2 0 10 5.4"/><path d="M14 -4.4 Q15 0 14 4.4"/></g><ellipse cx="-5" cy="0" rx="4.4" ry="3.6" fill="url(#kkBody)" stroke="#9a6a10" stroke-width="0.8"/><ellipse cx="-12.5" cy="0" rx="4.6" ry="4" fill="#5b3b10"/><path d="M-16.5 -1.6 Q-20 -2.5 -20.5 0 M-16.5 1.6 Q-20 2.5 -20.5 0" fill="none" stroke="#2a1a05" stroke-width="1.1" stroke-linecap="round"/></g></svg>';
-// Same mark without the white tile, for the wordmark lockup
-const LOGO_MARK_SRC = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG.replace('<rect width="120" height="100" rx="10" fill="#ffffff"/>', ''));
-const LOGO_SRC = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG);
+/* Brand logo files (from the original artwork) */
+const LOGO_SRC = 'logo-512.png';
+const LOGO_MARK_SRC = 'logo-mark.png';
 const PAY_METHODS = ['Bank Transfer', 'Cash', 'Cheque', 'DuitNow / QR', 'Card'];
 
 /* ============================================================
@@ -99,12 +97,18 @@ function loadDB() {
 }
 let db = loadDB();
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
-  catch (e) { toast('Device storage is full. Export a backup and remove old photos.', 'error'); }
+  if (CLOUD.on) CLOUD.queue();
+  else {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+    catch (e) { toast('Device storage is full. Export a backup and remove old photos.', 'error'); }
+  }
   updateNavCounts();
 }
 const byId = (col, id) => db[col].find(x => x.id === id);
 const customerName = id => byId('customers', id)?.name || '—';
+// A job's customer; jobs created before customers existed fall back to the name stored on the job
+const jobCustomer = j => byId('customers', j.customerId) || { name: j.clientName || '—', phone: j.clientPhone || '', address: j.address || '', contact: '' };
+const jobClient = j => jobCustomer(j).name;
 const tech = id => byId('technicians', id);
 const techName = id => tech(id)?.name || 'Unassigned';
 const techColor = id => tech(id)?.color || '#94a3b8';
@@ -163,6 +167,9 @@ const ICONS = {
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   upload: '<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
   repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  coins: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  cloud: '<path d="M7 18h10a4 4 0 000-8 6 6 0 00-11.6 1.5A3.5 3.5 0 007 18z"/>',
   camera: '<path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
@@ -278,6 +285,7 @@ const lastMonths = n => { const out = [], d = new Date(); d.setDate(1); for (let
  * ============================================================ */
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard'],
+  ['live', 'Live Map', 'pin', 'cloud'],
   ['schedule', 'Schedule', 'calendar'],
   ['jobs', 'Jobs & Reports', 'clipboard'],
   ['-', 'Sales & Clients'],
@@ -288,11 +296,13 @@ const NAV = [
   ['-', 'Operations'],
   ['chemicals', 'Chemicals & Stock', 'flask'],
   ['technicians', 'Technicians', 'tech'],
+  ['attendance', 'Attendance', 'clock', 'cloud'],
+  ['commission', 'Commission', 'coins', 'cloud'],
   ['reports', 'Reports', 'chart'],
   ['settings', 'Settings', 'settings'],
 ];
 function renderNav() {
-  $('#nav').innerHTML = NAV.map(([r, label, ic]) => r === '-'
+  $('#nav').innerHTML = NAV.filter(n => n[3] !== 'cloud' || CLOUD.on).map(([r, label, ic]) => r === '-'
     ? `<div class="nav-sep">${esc(label)}</div>`
     : `<a href="#/${r}" data-r="${r}">${icon(ic)}<span>${esc(label)}</span><span class="count" data-count="${r}" hidden></span></a>`).join('');
   updateNavCounts();
@@ -303,6 +313,7 @@ function updateNavCounts() {
     invoices: db.invoices.filter(i => invoiceStatus(i) === 'Overdue').length,
     chemicals: lowStock().length,
     contracts: db.contracts.filter(c => ['Expiring', 'Expired'].includes(contractState(c))).length,
+    ...(CLOUD.on ? cloudNavCounts() : {}),
   };
   $$('[data-count]').forEach(el => { const n = counts[el.dataset.count]; el.hidden = !n; el.textContent = n || ''; });
   $('#brandLockup').innerHTML = brandLockup();
@@ -404,12 +415,12 @@ function upcomingList() {
   const t = today();
   const list = db.jobs.filter(j => j.date > t && j.status === 'Scheduled').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 8);
   if (!list.length) return empty('Nothing upcoming');
-  return `<table><tbody>${list.map(j => `<tr class="click" onclick="go('#/job/${j.id}')"><td><b>${esc(fmtDay(j.date))}</b><div class="muted small">${esc(fmtTime(j.time))}</div></td><td>${esc(customerName(j.customerId))}<div class="muted small">${esc(j.type)} · ${esc(techName(j.techId))}</div></td></tr>`).join('')}</tbody></table>`;
+  return `<table><tbody>${list.map(j => `<tr class="click" onclick="go('#/job/${j.id}')"><td><b>${esc(fmtDay(j.date))}</b><div class="muted small">${esc(fmtTime(j.time))}</div></td><td>${esc(jobClient(j))}<div class="muted small">${esc(j.type)} · ${esc(techName(j.techId))}</div></td></tr>`).join('')}</tbody></table>`;
 }
 function jobTable(jobs, { hideDate = false, hideCustomer = false, id = 'jobsTable' } = {}) {
   if (!jobs.length) return empty('No jobs found.');
   return `<div class="table-wrap"><table id="${id}"><thead><tr><th>Job</th>${hideDate ? '' : '<th>Date</th>'}<th>Time</th>${hideCustomer ? '' : '<th>Customer</th>'}<th>Service</th><th>Technician</th><th>Status</th></tr></thead><tbody>
-  ${jobs.map(j => `<tr class="click" onclick="go('#/job/${j.id}')"><td><b>${esc(j.no)}</b></td>${hideDate ? '' : `<td>${esc(fmtDate(j.date))}</td>`}<td>${esc(fmtTime(j.time)) || '—'}</td>${hideCustomer ? '' : `<td>${esc(customerName(j.customerId))}</td>`}
+  ${jobs.map(j => `<tr class="click" onclick="go('#/job/${j.id}')"><td><b>${esc(j.no)}</b></td>${hideDate ? '' : `<td>${esc(fmtDate(j.date))}</td>`}<td>${esc(fmtTime(j.time)) || '—'}</td>${hideCustomer ? '' : `<td>${esc(jobClient(j))}</td>`}
   <td>${esc(j.type)}<div class="muted small">${esc((j.pests || []).join(', '))}</div></td><td><span style="color:${techColor(j.techId)}">●</span> ${esc(techName(j.techId))}</td><td>${badge(isOverdueJob(j) ? 'Overdue' : j.status)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -428,7 +439,7 @@ VIEWS.schedule = () => {
     return `<div class="day ${d === today() ? 'today' : ''}" data-date="${d}" ondragover="A.dragOver(event)" ondragleave="this.classList.remove('drop')" ondrop="A.drop(event,'${d}')">
       <div class="day-head"><b>${date.getDate()}</b><span>${date.toLocaleDateString('en-MY', { weekday: 'short' })} · ${list.length} job${list.length === 1 ? '' : 's'}</span><button class="icon-btn add" title="Add job" onclick="A.jobForm(null,{date:'${d}'})">${icon('plus')}</button></div>
       <div class="day-body">${list.map(j => `<div class="job-card ${j.status === 'Completed' ? 'done' : ''} ${j.status === 'Cancelled' ? 'cancel' : ''}" style="--tc:${techColor(j.techId)}" draggable="${j.status === 'Scheduled'}" ondragstart="event.dataTransfer.setData('text/plain','${j.id}')" onclick="go('#/job/${j.id}')">
-        <div class="t">${esc(fmtTime(j.time) || 'Any time')} ${j.status === 'Completed' ? '✓' : ''}</div><div class="c">${esc(customerName(j.customerId))}</div><div class="muted">${esc(j.type)}</div><div class="muted">${esc(techName(j.techId))}</div></div>`).join('')}</div></div>`;
+        <div class="t">${esc(fmtTime(j.time) || 'Any time')} ${j.status === 'Completed' ? '✓' : ''}</div><div class="c">${esc(jobClient(j))}</div><div class="muted">${esc(j.type)}</div><div class="muted">${esc(techName(j.techId))}</div></div>`).join('')}</div></div>`;
   };
   return {
     title: 'Schedule',
@@ -470,7 +481,7 @@ VIEWS.jobs = () => {
 VIEWS.job = id => {
   const j = byId('jobs', id);
   if (!j) return { title: 'Job not found', nav: 'jobs', body: empty('This job no longer exists.') };
-  const c = byId('customers', j.customerId) || {};
+  const c = jobCustomer(j);
   const ct = j.contractId ? byId('contracts', j.contractId) : null;
   const locked = j.status === 'Completed' || j.status === 'Cancelled';
   const dis = locked ? 'disabled' : '';
@@ -510,7 +521,7 @@ VIEWS.job = id => {
       <td>${locked ? '' : `<button class="icon-btn" title="Remove" onclick="A.jobChemDel('${j.id}',${i})">${icon('trash')}</button>`}</td></tr>`;
   }).join('');
 
-  afterRender.push(() => { if (!locked) initSignature(j); });
+  afterRender.push(() => { if (!locked) initSignature(j); if (CLOUD.on) cloudFillJobPage(j); });
 
   return {
     title: `${j.no} · ${c.name || ''}`,
@@ -525,6 +536,7 @@ VIEWS.job = id => {
       ${j.completedAt ? `<dt>Completed</dt><dd>${esc(new Date(j.completedAt).toLocaleString('en-MY'))}</dd>` : ''}</dl></div>
       ${j.instructions ? `<div class="alert alert-warn" style="margin:14px 0 0"><b>Instructions:</b> ${esc(j.instructions)}</div>` : ''}</div>
 
+    ${CLOUD.on ? cloudFieldCard(j) : ''}
     <div class="card"><h3>1 · Pest activity observed</h3>${pestRows ? `<div class="pest-grid">${pestRows}</div>` : `<p class="muted small">No target pests set. Use Edit to add them.</p>`}</div>
 
     <div class="card card-flush"><h3>2 · Station inspection <span class="muted small" style="font-weight:500">${checked}/${stations.length} checked · ${hits} with activity</span><span class="sp"></span>
@@ -539,9 +551,9 @@ VIEWS.job = id => {
       <div class="field full"><label>Areas serviced</label><input ${dis} value="${esc(j.areas || '')}" placeholder="e.g. Kitchen, store room, drains, perimeter" onchange="A.jobSet('${j.id}','areas',this.value)"></div>
       <div class="field full"><label>Findings</label><textarea rows="3" ${dis} placeholder="What did you observe?" onchange="A.jobSet('${j.id}','findings',this.value)">${esc(j.findings || '')}</textarea></div>
       <div class="field full"><label>Recommendations to customer</label><textarea rows="3" ${dis} placeholder="Sanitation, proofing, housekeeping advice…" onchange="A.jobSet('${j.id}','recommendations',this.value)">${esc(j.recommendations || '')}</textarea></div>
-      <div class="field full"><label>Photos</label><div class="photos">${(j.photos || []).map((p, i) => `<div class="photo"><img src="${p}" alt="Job photo ${i + 1}">${locked ? '' : `<button onclick="A.jobPhotoDel('${j.id}',${i})">✕</button>`}</div>`).join('')}
+      <div class="field full"><label>Photos</label><div class="photos" id="sitePhotos">${(j.photos || []).map((p, i) => `<div class="photo"><img src="${p}" alt="Job photo ${i + 1}">${locked ? '' : `<button onclick="A.jobPhotoDel('${j.id}',${i})">✕</button>`}</div>`).join('')}
         ${locked ? '' : `<label class="btn" style="height:110px;width:110px;justify-content:center;flex-direction:column">${icon('camera')}Add photo<input type="file" accept="image/*" capture="environment" multiple hidden onchange="A.jobPhotos('${j.id}',this)"></label>`}</div>
-        ${(j.photos || []).length || locked ? '' : '<small>Photos are compressed and stored on this device.</small>'}</div>
+        ${(j.photos || []).length || locked ? '' : `<small>${CLOUD.on ? 'Photos are compressed and saved to the cloud with the job.' : 'Photos are compressed and stored on this device.'}</small>`}</div>
     </div></div>
 
     <div class="card"><h3>5 · Customer acknowledgement</h3><div class="form-grid">
@@ -555,11 +567,11 @@ VIEWS.job = id => {
   };
 };
 function reminderText(j) {
-  const c = byId('customers', j.customerId) || {};
+  const c = jobCustomer(j);
   return `Hi ${c.contact || c.name || ''}, this is ${db.settings.company}. A reminder that your ${j.type.toLowerCase()} is scheduled on ${fmtDate(j.date)}${j.time ? ' at ' + fmtTime(j.time) : ''}. Our technician ${techName(j.techId)} will attend. Reply here if you need to reschedule. Thank you!`;
 }
 function summaryText(j) {
-  const c = byId('customers', j.customerId) || {};
+  const c = jobCustomer(j);
   const acts = Object.entries(j.pestActivity || {}).map(([p, l]) => `${p}: ${l}`).join(', ');
   return `Hi ${c.contact || c.name || ''}, your service (${j.no}) on ${fmtDate(j.date)} has been completed by ${techName(j.techId)}.\n${acts ? 'Activity: ' + acts + '\n' : ''}${j.recommendations ? 'Recommendation: ' + j.recommendations + '\n' : ''}The full service report will be sent to you. Thank you for choosing ${db.settings.company}!`;
 }
@@ -814,7 +826,7 @@ function chemLog(customerId, from, to) {
     .forEach(j => (j.chemicals || []).forEach(u => { const c = byId('chemicals', u.chemId); if (c && u.qty) rows.push({ j, c, u }); }));
   if (!rows.length) return empty('No chemical usage recorded.');
   return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Job</th>${customerId ? '' : '<th>Customer</th>'}<th>Product</th><th>Active ingredient</th><th class="num">Qty</th><th>Area / method</th><th>Applied by</th></tr></thead><tbody>
-  ${rows.slice(0, customerId ? 500 : 60).map(({ j, c, u }) => `<tr><td>${esc(fmtDate(j.date))}</td><td><a href="#/job/${j.id}">${esc(j.no)}</a></td>${customerId ? '' : `<td>${esc(customerName(j.customerId))}</td>`}<td>${esc(c.name)}</td><td class="small">${esc(c.ai)}</td><td class="num">${num(u.qty)} ${esc(c.unit)}</td><td class="small">${esc(u.area || '')}</td><td>${esc(techName(j.techId))}</td></tr>`).join('')}</tbody></table></div>`;
+  ${rows.slice(0, customerId ? 500 : 60).map(({ j, c, u }) => `<tr><td>${esc(fmtDate(j.date))}</td><td><a href="#/job/${j.id}">${esc(j.no)}</a></td>${customerId ? '' : `<td>${esc(jobClient(j))}</td>`}<td>${esc(c.name)}</td><td class="small">${esc(c.ai)}</td><td class="num">${num(u.qty)} ${esc(c.unit)}</td><td class="small">${esc(u.area || '')}</td><td>${esc(techName(j.techId))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- Technicians ---------- */
@@ -833,7 +845,7 @@ VIEWS.technicians = () => {
 function techDaySheet(techId) {
   const list = db.jobs.filter(j => j.techId === techId && j.date === today() && j.status === 'Scheduled').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   if (!list.length) return `Hi ${techName(techId)}, no jobs assigned for today (${fmtDate(today())}).`;
-  return `Jobs for ${fmtDate(today())}:\n\n` + list.map((j, i) => { const c = byId('customers', j.customerId) || {}; return `${i + 1}. ${fmtTime(j.time) || 'Any time'} — ${c.name}\n   ${j.type}: ${(j.pests || []).join(', ')}\n   ${c.address || ''}\n   Contact: ${c.contact || ''} ${c.phone || ''}${j.instructions ? '\n   Note: ' + j.instructions : ''}`; }).join('\n\n');
+  return `Jobs for ${fmtDate(today())}:\n\n` + list.map((j, i) => { const c = jobCustomer(j); return `${i + 1}. ${fmtTime(j.time) || 'Any time'} — ${c.name}\n   ${j.type}: ${(j.pests || []).join(', ')}\n   ${c.address || ''}\n   Contact: ${c.contact || ''} ${c.phone || ''}${j.instructions ? '\n   Note: ' + j.instructions : ''}`; }).join('\n\n');
 }
 
 /* ---------- Reports ---------- */
@@ -915,12 +927,13 @@ VIEWS.settings = () => {
       <div style="margin-top:14px;text-align:right">${btn('Save settings', 'A.saveSettings()', 'btn-primary', 'check')}</div></div>
     <div class="card"><h3>Document numbering</h3><div class="form-grid">
       ${['job', 'contract', 'quote', 'invoice'].map(k => `<div class="field"><label>${k[0].toUpperCase() + k.slice(1)} prefix</label><input value="${esc(s.prefix[k])}" onchange="db.settings.prefix['${k}']=this.value.trim()||'${k.toUpperCase()}';save()"></div>`).join('')}</div></div>
+    ${cloudSettingsCard()}
     <div class="card"><h3>Data &amp; backup</h3>
-      <p class="muted small" style="margin-top:0">All records are stored in this browser (${(size / 1024).toFixed(0)} KB used). Export a backup at least weekly, and use Import to move data to another device.</p>
+      <p class="muted small" style="margin-top:0">${CLOUD.on ? 'All records are saved in your cloud database and shared with the technician app. Export a backup monthly for your own records.' : `All records are stored in this browser (${(size / 1024).toFixed(0)} KB used). Export a backup at least weekly, and use Import to move data to another device.`}</p>
       <div class="toolbar">${btn('Export backup (.json)', 'A.exportData()', 'btn-primary', 'download')}
-      <label class="btn">${icon('upload')}Import backup<input type="file" accept="application/json,.json" hidden onchange="A.importData(this)"></label>
+      ${CLOUD.on ? '' : `<label class="btn">${icon('upload')}Import backup<input type="file" accept="application/json,.json" hidden onchange="A.importData(this)"></label>`}
       ${btn('Export jobs (CSV)', 'A.exportCSV()', '', 'download')}<span class="sp"></span>
-      ${btn('Load demo data', 'A.loadDemo()', '')}${btn('Erase all data', 'A.resetAll()', 'btn-danger')}</div></div>`,
+      ${CLOUD.on ? '' : btn('Load demo data', 'A.loadDemo()', '') + btn('Erase all data', 'A.resetAll()', 'btn-danger')}</div></div>`,
   };
 };
 
@@ -945,10 +958,11 @@ function printHTML(html) {
   el.classList.add('show'); el.scrollTop = 0;
 }
 function serviceReportHTML(j) {
-  const c = byId('customers', j.customerId) || {}, t = tech(j.techId) || {};
+  const c = jobCustomer(j), t = tech(j.techId) || {};
   const stations = db.stations.filter(s => j.stationChecks?.[s.id]?.result).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
   const hits = stations.filter(s => ACTIVITY_RESULTS.has(j.stationChecks[s.id].result)).length;
   const chems = (j.chemicals || []).filter(u => u.chemId && u.qty);
+  const photos = [...(j.photos || []), ...(CLOUD.on ? cloudPhotoUrls(j.id, 'site') : [])];
   return `<div class="doc">${docHeader('Service Report', [`<b>${esc(j.no)}</b>`, esc(fmtDate(j.date)) + (j.time ? ' · ' + esc(fmtTime(j.time)) : '')])}
   <div class="meta"><div><b>Customer</b>${esc(c.name)}</div><div><b>Service type</b>${esc(j.type)}</div><div><b>Premises</b>${esc(j.address || c.address)}</div><div><b>Technician</b>${esc(t.name || '')}${t.license ? ' (' + esc(t.license) + ')' : ''}</div>
   <div><b>Contact</b>${esc(c.contact)} ${esc(c.phone)}</div><div><b>Target pests</b>${esc((j.pests || []).join(', '))}</div>${j.areas ? `<div style="grid-column:1/-1"><b>Areas serviced</b>${esc(j.areas)}</div>` : ''}</div>
@@ -959,7 +973,7 @@ function serviceReportHTML(j) {
     ${chems.map(u => { const ch = byId('chemicals', u.chemId) || {}; return `<tr><td>${esc(ch.name)}</td><td>${esc(ch.ai)}</td><td>${esc(ch.regNo || '')}</td><td>${esc(ch.dilution || '')}</td><td>${num(u.qty)} ${esc(ch.unit)}</td><td>${esc(u.area || '')}</td></tr>`; }).join('')}</tbody></table>` : ''}
   ${j.findings ? `<h4>Findings</h4><div class="note">${esc(j.findings)}</div>` : ''}
   ${j.recommendations ? `<h4>Recommendations</h4><div class="note">${esc(j.recommendations)}</div>` : ''}
-  ${(j.photos || []).length ? `<h4>Photos</h4><div class="photos" style="display:flex;gap:6px;flex-wrap:wrap">${j.photos.map(p => `<img src="${p}" alt="">`).join('')}</div>` : ''}
+  ${photos.length ? `<h4>Photos</h4><div class="photos" style="display:flex;gap:6px;flex-wrap:wrap">${photos.map(p => `<img src="${p}" alt="">`).join('')}</div>` : ''}
   <div class="sign"><div>${esc(t.name || '')}<br><span style="color:#666">Technician</span></div>
   <div>${j.signature ? `<img src="${j.signature}" alt="">` : ''}${esc(j.signName || '')}${j.signRole ? ', ' + esc(j.signRole) : ''}<br><span style="color:#666">Customer acknowledgement${j.completedAt ? ' · ' + esc(new Date(j.completedAt).toLocaleString('en-MY')) : ''}</span></div></div>
   ${docFoot()}</div>`;
@@ -1121,7 +1135,7 @@ const A = window.A = {
     const j = id ? byId('jobs', id) : null;
     if (!db.customers.length) { toast('Add a customer first', 'error'); go('#/customers'); return; }
     openForm({
-      title: j ? `Edit ${j.no}` : 'New job', values: j || { date: today(), time: '09:00', type: 'Routine Service', techId: db.technicians.find(t => t.active)?.id || '', ...preset },
+      title: j ? `Edit ${j.no}` : 'New job', values: j ? { ...j, buildings: (j.buildings || []).join('\n') } : { date: today(), time: '09:00', type: 'Routine Service', techId: db.technicians.find(t => t.active)?.id || '', ...preset },
       fields: [
         { name: 'customerId', label: 'Customer', type: 'select', required: true, placeholder: 'Select customer…', options: [...db.customers].sort((a, b) => a.name.localeCompare(b.name)).filter(c => c.status !== 'Inactive' || c.id === j?.customerId).map(c => ({ value: c.id, label: c.name })), full: true },
         { name: 'type', label: 'Service type', type: 'select', options: JOB_TYPES },
@@ -1131,8 +1145,10 @@ const A = window.A = {
         { name: 'pests', label: 'Target pests', type: 'chips', options: PESTS },
         { name: 'address', label: 'Service address (leave blank to use customer address)', full: true },
         { name: 'instructions', label: 'Instructions for technician', type: 'textarea', rows: 2 },
+        ...(CLOUD.on ? cloudJobFields(j) : []),
       ],
       onSave: d => {
+        if (CLOUD.on && !cloudApplyJobFields(d, j)) return false;
         if (j) Object.assign(j, d);
         else { const n = newJob(d); db.jobs.push(n); setTimeout(() => go('#/job/' + n.id)); }
         save(); toast('Job saved'); rerender();
@@ -1157,6 +1173,7 @@ const A = window.A = {
   jobChem(id, i, k, v) { const j = byId('jobs', id); j.chemicals[i][k] = k === 'qty' ? Number(v) : v; save(); if (k === 'chemId') rerender(); },
   jobChemDel(id, i) { const j = byId('jobs', id); j.chemicals.splice(i, 1); save(); rerender(); },
   async jobPhotos(id, input) {
+    if (CLOUD.on) return cloudUploadPhotos(id, [...input.files]);
     const j = byId('jobs', id); j.photos = j.photos || [];
     for (const f of input.files) { try { j.photos.push(await compressImage(f)); } catch { toast('Could not read image', 'error'); } }
     save(); rerender();
@@ -1384,7 +1401,7 @@ const A = window.A = {
   },
   exportCSV() {
     const rows = [['Job No', 'Date', 'Time', 'Customer', 'Type', 'Pests', 'Technician', 'Status', 'Stations checked', 'Stations with activity', 'Findings', 'Recommendations']];
-    db.jobs.forEach(j => { const ch = Object.values(j.stationChecks || {}).filter(c => c.result); rows.push([j.no, j.date, j.time, customerName(j.customerId), j.type, (j.pests || []).join('; '), techName(j.techId), j.status, ch.length, ch.filter(c => ACTIVITY_RESULTS.has(c.result)).length, j.findings || '', j.recommendations || '']); });
+    db.jobs.forEach(j => { const ch = Object.values(j.stationChecks || {}).filter(c => c.result); rows.push([j.no, j.date, j.time, jobClient(j), j.type, (j.pests || []).join('; '), techName(j.techId), j.status, ch.length, ch.filter(c => ACTIVITY_RESULTS.has(c.result)).length, j.findings || '', j.recommendations || '']); });
     download(`kk-pestops-jobs-${today()}.csv`, rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
   },
   resetAll() {
@@ -1565,7 +1582,8 @@ document.addEventListener('keydown', e => {
   if (!$('#modal').hidden) closeModal(); else if ($('#print').classList.contains('show')) A.closePrint();
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
-$('#topLogo').src = LOGO_SRC;
-{ const fav = document.querySelector('link[rel="icon"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' })); fav.href = LOGO_SRC; }
-renderNav();
-route();
+// Started by cloud.js once it knows whether a cloud database is configured
+function bootApp() {
+  renderNav();
+  route();
+}
