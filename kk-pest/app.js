@@ -231,18 +231,21 @@ function fieldHTML(f, v) {
     }
     case 'checkbox':
       input = `<label class="check"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> ${esc(f.text || '')}</label>`; break;
+    case 'place':
+      input = placeFieldHTML(f, v); break;
     case 'color':
       input = `<input id="${id}" name="${f.name}" type="color" value="${esc(v || '#2f8c53')}" style="height:38px;padding:3px">`; break;
     default:
       input = `<input id="${id}" name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${req} ${f.step ? `step="${f.step}"` : ''} ${f.min != null ? `min="${f.min}"` : ''} placeholder="${esc(f.placeholder || '')}">`;
   }
-  const full = f.full || f.type === 'textarea' || f.type === 'chips';
+  const full = f.full || f.type === 'textarea' || f.type === 'chips' || f.type === 'place';
   return `<div class="field ${full ? 'full' : ''}"><label for="${id}">${esc(f.label)}${f.required ? ' *' : ''}</label>${input}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
 }
 function readForm(form, fields) {
   const d = {};
   for (const f of fields) {
     if (f.type === 'chips') { d[f.name] = $$(`[name="${f.name}"]:checked`, form).map(i => i.value); continue; }
+    if (f.type === 'place') { d[f.name] = readPlace(form, f.name); continue; }
     const el = form.elements.namedItem(f.name);
     if (f.type === 'checkbox') d[f.name] = el.checked;
     else if (f.type === 'number') d[f.name] = el.value === '' ? 0 : Number(el.value);
@@ -262,6 +265,7 @@ function openForm({ title, fields, values = {}, onSave, submitLabel = 'Save', ex
       },
     },
   ]);
+  initPlaceFields($('#mform'));
 }
 function confirmBox(msg, onYes, yesLabel = 'Delete') {
   openModal('Please confirm', `<p>${esc(msg)}</p>`, [
@@ -634,7 +638,7 @@ VIEWS.customer = id => {
       <dt>Type</dt><dd>${esc(c.type)}</dd><dt>Contact person</dt><dd>${esc(c.contact || '—')}</dd>
       <dt>Phone</dt><dd>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a target="_blank" rel="noopener" href="${waLink(c.phone, `Hi ${c.contact || ''}, `)}">WhatsApp</a>` : '—'}</dd>
       <dt>Email</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '—'}</dd><dt>Address</dt><dd>${esc(c.address || '—')}</dd>
-      <dt>Map location</dt><dd>${c.lat && c.lng ? `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${esc(c.lat)},${esc(c.lng)}">${esc(c.lat)}, ${esc(c.lng)}</a>` : '<span class="muted">Not set</span>'} ${c.address ? btn('Find on map', `A.geocodeCustomer('${c.id}')`, 'btn-sm', 'pin') : ''}</dd>
+      <dt>Map location</dt><dd>${c.lat && c.lng ? `📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${esc(c.lat)},${esc(c.lng)}">${esc(c.placeName || 'View on Google Maps')}</a>` : `<span class="muted">Not set</span> ${c.address ? btn('Find from address', `A.geocodeCustomer('${c.id}')`, 'btn-sm', 'pin') : ''} ${btn('Search', `A.customerForm('${c.id}')`, 'btn-sm')}`}</dd>
       <dt>Billing</dt><dd>${esc(c.billingName || c.name)}${c.regNo ? ` (${esc(c.regNo)})` : ''}</dd>
       <dt>Notes</dt><dd style="white-space:pre-wrap">${esc(c.notes || '—')}</dd></dl></div>
       <div class="card"><h3>At a glance</h3><dl class="dl"><dt>Total services</dt><dd>${jobs.filter(j => j.status === 'Completed').length}</dd><dt>Stations</dt><dd>${stations.filter(s => s.active).length} active</dd>
@@ -1053,7 +1057,7 @@ const A = window.A = {
   customerForm(id) {
     const c = id ? byId('customers', id) : null;
     openForm({
-      title: c ? 'Edit customer' : 'New customer', values: c || { status: 'Active', type: 'Commercial' },
+      title: c ? 'Edit customer' : 'New customer', values: { ...(c || { status: 'Active', type: 'Commercial' }), location: c ? { lat: c.lat, lng: c.lng, label: c.placeName } : null },
       fields: [
         { name: 'name', label: 'Customer / premises name', required: true, full: true },
         { name: 'type', label: 'Segment', type: 'select', options: CUSTOMER_TYPES },
@@ -1062,29 +1066,20 @@ const A = window.A = {
         { name: 'phone', label: 'Phone / WhatsApp', type: 'tel', placeholder: '012-345 6789' },
         { name: 'email', label: 'Email', type: 'email' },
         { name: 'regNo', label: 'Company reg. no.' },
+        { name: 'location', label: 'Map location', type: 'place', hint: 'Type the building, shop or address and pick it from the list. You can also paste a Google Maps link.' },
         { name: 'address', label: 'Service address', type: 'textarea', rows: 2 },
-        { name: 'lat', label: 'Map latitude', placeholder: 'e.g. 5.9512', hint: 'Optional. Lets the live map show when a technician is on site.' },
-        { name: 'lng', label: 'Map longitude', placeholder: 'e.g. 116.0461', hint: 'Use "Find on map" on the customer page, or right-click the spot in Google Maps and copy the numbers.' },
         { name: 'billingName', label: 'Billing name (if different)', full: true },
         { name: 'notes', label: 'Notes (access, parking, key contact hours…)', type: 'textarea', rows: 2 },
       ],
       extraButtons: c ? [{ label: 'Delete', cls: 'btn-danger btn-ghost', onclick: () => A.customerDelete(c.id) }] : [],
       onSave: d => {
-        if (c) Object.assign(c, d);
-        else { const n = { id: uid(), createdAt: new Date().toISOString(), ...d }; db.customers.push(n); setTimeout(() => go('#/customer/' + n.id)); }
+        const { location, ...rest } = d;
+        Object.assign(rest, { lat: location.lat, lng: location.lng, placeName: location.label });
+        if (c) Object.assign(c, rest);
+        else { const n = { id: uid(), createdAt: new Date().toISOString(), ...rest }; db.customers.push(n); setTimeout(() => go('#/customer/' + n.id)); }
         save(); toast('Customer saved'); rerender();
       },
     });
-  },
-  async geocodeCustomer(id) {
-    const c = byId('customers', id);
-    toast('Searching for the address…');
-    try {
-      const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=my&q=' + encodeURIComponent(c.address))).json();
-      if (!r[0]) return toast('Address not found. Enter the coordinates with Edit (right-click the spot in Google Maps to copy them).', 'error');
-      c.lat = (+r[0].lat).toFixed(6); c.lng = (+r[0].lon).toFixed(6);
-      save(); toast('Map location set: ' + r[0].display_name.split(',').slice(0, 3).join(',')); rerender();
-    } catch { toast('Lookup failed. Enter the coordinates with Edit.', 'error'); }
   },
   customerDelete(id) {
     const linked = db.jobs.some(j => j.customerId === id) || db.invoices.some(i => i.customerId === id);
