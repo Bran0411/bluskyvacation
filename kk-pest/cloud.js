@@ -183,7 +183,7 @@ async function cloudLoad() {
   const next = freshDB();
   next.firstRun = false;
   for (const r of recs) {
-    if (r.id === 'meta:settings') next.settings = { ...next.settings, ...r.data, prefix: { ...next.settings.prefix, ...(r.data.prefix || {}) } };
+    if (r.id === 'meta:settings') next.settings = upgradeSettings({ ...next.settings, ...r.data, prefix: { ...next.settings.prefix, ...(r.data.prefix || {}) } });
     else if (r.id === 'meta:counters') next.counters = { ...next.counters, ...r.data };
     else if (next[r.collection]) next[r.collection].push({ ...r.data, id: r.id });
   }

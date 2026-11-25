@@ -74,11 +74,12 @@ function freshDB() {
     version: 1,
     firstRun: true,
     settings: {
-      company: 'KK Pest Control', tagline: 'Serving Sabah Since 1991', regNo: '', licenseNo: '', address: 'Kota Kinabalu, Sabah', phone: '016-480 2332', email: '', website: '',
-      bank: '', taxLabel: 'SST', taxRate: 0, paymentDays: 30, quoteValidDays: 30,
-      quoteTerms: 'Prices quoted are valid for 30 days.\nService will be carried out by licensed technicians using pesticides registered with the Pesticides Board Malaysia.\nCallback service within the contract period is free of charge.',
+      company: 'KK Pest Control Enterprise', brandName: 'KK Pest Control', tagline: 'Serving Sabah Since 1991', docTagline: 'Licensed pest management specialists since 1991',
+      regNo: '', licenseNo: '', address: 'D3-3, Third Floor, Plaza Tanjung Aru\nJalan Tun Mustapha, Tanjung Aru\n88100 Kota Kinabalu, Sabah', addressShort: 'D3-3, Third Floor, Plaza Tanjung Aru, Jalan Tun Mustapha, 88100 Kota Kinabalu, Sabah', phone: '016-3587488', email: 'kkpestcontrol1991@gmail.com', website: '',
+      bank: '', bankName: 'Maybank', bankAccount: '560296037037', bankAccountName: 'KK Pest Control Enterprise', taxLabel: 'SST', taxRate: 0, paymentDays: 30, quoteValidDays: 30,
+      quoteTerms: 'Payment: 50% deposit upon acceptance of this quotation; balance 50% upon completion of works.\nPricing: Prices are in Ringgit Malaysia and cover the materials and labour stated above.\nChemicals: Only pesticides registered with the Pesticides Board Malaysia are used, applied by licensed technicians.\nVariations: Any additional work outside the scope above will be quoted separately and agreed in writing before work begins.\nValidity: This quotation is valid for {days} days from the date of issue.',
       invoiceTerms: 'Payment due within 30 days. Please quote the invoice number as payment reference.',
-      prefix: { job: 'JOB', quote: 'QT', invoice: 'INV', contract: 'CT' },
+      prefix: { job: 'JOB', quote: 'KKPC-QT', invoice: 'INV', contract: 'CT' },
       skipSunday: true,
     },
     counters: { job: 0, quote: 0, invoice: 0, contract: 0 },
@@ -90,10 +91,18 @@ function loadDB() {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const data = JSON.parse(raw), base = freshDB();
-      return { ...base, ...data, settings: { ...base.settings, ...data.settings, prefix: { ...base.settings.prefix, ...(data.settings || {}).prefix } }, counters: { ...base.counters, ...data.counters } };
+      return { ...base, ...data, settings: upgradeSettings({ ...base.settings, ...data.settings, prefix: { ...base.settings.prefix, ...(data.settings || {}).prefix } }), counters: { ...base.counters, ...data.counters } };
     }
   } catch (e) { console.warn('Could not load data', e); }
   return freshDB();
+}
+// Settings saved before the company details were known still hold placeholders; replace those only
+function upgradeSettings(s) {
+  const base = freshDB().settings, old = { company: 'KK Pest Control', address: 'Kota Kinabalu, Sabah', phone: '016-480 2332', quoteTerms: 'Prices quoted are valid for 30 days.\nService will be carried out by licensed technicians using pesticides registered with the Pesticides Board Malaysia.\nCallback service within the contract period is free of charge.' };
+  for (const k in old) if (s[k] === old[k]) s[k] = base[k];
+  if (s.prefix?.quote === 'QT') s.prefix.quote = base.prefix.quote;
+  if (/^Maybank 0000/.test(s.bank || '')) s.bank = '';
+  return s;
 }
 let db = loadDB();
 function save() {
@@ -202,7 +211,8 @@ function openModal(title, bodyHTML, buttons = []) {
     foot.appendChild(el);
   }
   $('#modal').hidden = false;
-  setTimeout(() => $('#modalBody input:not([type=checkbox]), #modalBody select, #modalBody textarea')?.focus(), 30);
+  // Put the cursor in the first field, unless the person has already started typing somewhere in the form
+  setTimeout(() => { if (!$('#modalBody').contains(document.activeElement)) $('#modalBody input:not([type=checkbox]), #modalBody select, #modalBody textarea')?.focus(); }, 30);
 }
 function closeModal() { $('#modal').hidden = true; $('#modalBody').innerHTML = ''; }
 const optList = o => o.map(x => typeof x === 'object' ? x : { value: x, label: x });
@@ -697,14 +707,14 @@ VIEWS.quotes = () => {
 function itemsEditor(kind, doc, locked) {
   const dis = locked ? 'disabled' : '';
   const t = docTotals(doc.items, doc.discount, doc.taxRate);
-  return `<div class="table-wrap"><table class="items"><thead><tr><th style="width:55%">Description</th><th class="num">Qty</th><th class="num">Unit price (RM)</th><th class="num">Amount</th><th></th></tr></thead><tbody>
-  ${doc.items.map((it, i) => `<tr><td><textarea rows="2" ${dis} onchange="A.itemSet('${kind}','${doc.id}',${i},'desc',this.value)">${esc(it.desc)}</textarea></td>
+  return `<div class="table-wrap"><table class="items"><thead><tr><th style="width:55%">Item &amp; description</th><th class="num">Qty</th><th class="num">Unit price (RM)</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+  ${doc.items.map((it, i) => `<tr><td><input ${dis} placeholder="Item title (e.g. Louvre openings)" style="font-weight:650;margin-bottom:4px" value="${esc(it.title || '')}" onchange="A.itemSet('${kind}','${doc.id}',${i},'title',this.value)"><textarea rows="2" ${dis} placeholder="Description" onchange="A.itemSet('${kind}','${doc.id}',${i},'desc',this.value)">${esc(it.desc)}</textarea></td>
   <td><input type="number" min="0" step="any" style="width:70px;text-align:right" ${dis} value="${esc(it.qty)}" onchange="A.itemSet('${kind}','${doc.id}',${i},'qty',this.value)"></td>
   <td><input type="number" min="0" step="0.01" style="width:110px;text-align:right" ${dis} value="${esc(it.price)}" onchange="A.itemSet('${kind}','${doc.id}',${i},'price',this.value)"></td>
   <td class="num">${money(it.qty * it.price)}</td><td>${locked ? '' : `<button class="icon-btn" onclick="A.itemDel('${kind}','${doc.id}',${i})">${icon('trash')}</button>`}</td></tr>`).join('')}
   </tbody></table></div>
   <div style="display:flex;gap:14px;flex-wrap:wrap;padding:14px 18px;align-items:flex-start">
-    <div style="flex:1;min-width:220px">${locked ? '' : `${btn('Add line', `A.itemAdd('${kind}','${doc.id}')`, 'btn-sm', 'plus')} <select style="width:auto;margin-left:6px" onchange="A.itemPreset('${kind}','${doc.id}',this.value);this.value=''"><option value="">+ Add from service list…</option>${SERVICE_PRESETS.map((p, i) => `<option value="${i}">${esc(p.desc.split('\n')[0])}</option>`).join('')}</select>`}</div>
+    <div style="flex:1;min-width:220px">${locked ? '' : `${btn('Add line', `A.itemAdd('${kind}','${doc.id}')`, 'btn-sm', 'plus')} <select style="width:auto;margin-left:6px" onchange="A.itemPreset('${kind}','${doc.id}',this.value);this.value=''"><option value="">+ Add from service list…</option>${SERVICE_PRESETS.map((p, i) => `<option value="${i}">${esc(p.title)}</option>`).join('')}</select>`}</div>
     <div class="totals"><div><span>Subtotal</span><b>${money(t.subtotal)}</b></div>
       <div><span>Discount (RM)</span><input type="number" min="0" step="0.01" style="width:110px;text-align:right" ${dis} value="${esc(doc.discount || 0)}" onchange="A.docSet('${kind}','${doc.id}','discount',Number(this.value))"></div>
       <div><span>${esc(db.settings.taxLabel)} (%)</span><input type="number" min="0" step="0.1" style="width:110px;text-align:right" ${dis} value="${esc(doc.taxRate || 0)}" onchange="A.docSet('${kind}','${doc.id}','taxRate',Number(this.value))"></div>
@@ -712,47 +722,19 @@ function itemsEditor(kind, doc, locked) {
       <div class="grand"><span>Total</span><span>${money(t.total)}</span></div></div></div>`;
 }
 const SERVICE_PRESETS = [
-  { desc: 'Construction chemical soil treatment (pre-construction anti-termite)\nSoil treatment of building footprint before slab casting, per m²', qty: 100, price: 6 },
-  { desc: 'Termite prevention system — post-construction perimeter treatment', qty: 1, price: 1500 },
-  { desc: 'General pest control — monthly service\nCockroach, ant & crawling insect treatment (spraying + gel baiting)', qty: 12, price: 180 },
-  { desc: 'Rodent control programme — monthly service\nTamper-resistant bait stations, inspection & bait replenishment', qty: 12, price: 150 },
-  { desc: 'Supply & install tamper-resistant rodent bait station', qty: 10, price: 35 },
-  { desc: 'Insect light trap (ILT) — supply & install', qty: 1, price: 450 },
-  { desc: 'Drywood termite treatment (localised injection / foaming)', qty: 1, price: 650 },
-  { desc: 'Subterranean termite baiting system — installation & monitoring', qty: 1, price: 2800 },
-  { desc: 'Gecko control treatment', qty: 1, price: 220 },
-  { desc: 'Bird control — netting / spike installation (per area)', qty: 1, price: 900 },
-  { desc: 'Fogging / misting (mosquito & flying insect)', qty: 1, price: 250 },
-  { desc: 'One-off inspection & site survey', qty: 1, price: 0 },
+  { title: 'Construction chemical soil treatment', desc: 'Pre-construction anti-termite soil treatment of the building footprint before slab casting, per m².', qty: 100, price: 6 },
+  { title: 'Termite prevention system', desc: 'Post-construction perimeter treatment.', qty: 1, price: 1500 },
+  { title: 'General pest control — monthly service', desc: 'Cockroach, ant and crawling insect treatment (spraying and gel baiting), per visit.', qty: 12, price: 180 },
+  { title: 'Rodent control programme — monthly service', desc: 'Tamper-resistant bait stations, inspection and bait replenishment, per visit.', qty: 12, price: 150 },
+  { title: 'Tamper-resistant rodent bait station', desc: 'Supply and install, per station.', qty: 10, price: 35 },
+  { title: 'Insect light trap (ILT)', desc: 'Supply and install, per unit.', qty: 1, price: 450 },
+  { title: 'Drywood termite treatment', desc: 'Localised injection and foaming of infested timber.', qty: 1, price: 650 },
+  { title: 'Subterranean termite baiting system', desc: 'Installation and monitoring until colony elimination.', qty: 1, price: 2800 },
+  { title: 'Gecko control treatment', desc: '', qty: 1, price: 220 },
+  { title: 'Bird netting', desc: 'Supply and install bird netting to seal the openings, per opening.', qty: 1, price: 900 },
+  { title: 'Fogging / misting', desc: 'Mosquito and flying insect control.', qty: 1, price: 250 },
+  { title: 'Inspection and site survey', desc: '', qty: 1, price: 0 },
 ];
-VIEWS.quote = id => {
-  const q = byId('quotes', id);
-  if (!q) return { title: 'Quotation not found', nav: 'quotes', body: empty('This quotation no longer exists.') };
-  const c = byId('customers', q.customerId) || {};
-  const locked = q.status === 'Accepted' || q.status === 'Rejected';
-  const actions = [btn('Print / PDF', `A.printQuote('${q.id}')`, 'btn-primary', 'print')];
-  if (c.phone) actions.push(linkBtn('WhatsApp', waLink(c.phone, `Hi ${c.contact || c.name}, please find our quotation ${q.no} for ${q.title || 'pest control services'} totalling ${money(docTotals(q.items, q.discount, q.taxRate).total)}. Let us know if you have any questions. — ${db.settings.company}`), '', 'wa', true));
-  if (q.status === 'Draft') actions.push(btn('Mark sent', `A.quoteStatus('${q.id}','Sent')`));
-  if (['Draft', 'Sent'].includes(q.status)) actions.push(btn('Won', `A.quoteWon('${q.id}')`, 'btn-ok', 'check'), btn('Lost', `A.quoteStatus('${q.id}','Rejected')`, 'btn-danger'));
-  if (locked) actions.push(btn('Reopen', `A.quoteStatus('${q.id}','Sent')`, 'btn-ghost'));
-  return {
-    title: `Quotation ${q.no}`,
-    nav: 'quotes',
-    actions: actions.join(''),
-    body: `<div class="card"><div class="form-grid">
-      <div class="field"><label>Customer</label><select ${locked ? 'disabled' : ''} onchange="A.docSet('quotes','${q.id}','customerId',this.value)">${db.customers.map(x => `<option value="${x.id}" ${x.id === q.customerId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Status</label><div>${badge(q.status)}</div></div>
-      <div class="field full"><label>Title / subject</label><input ${locked ? 'disabled' : ''} value="${esc(q.title || '')}" placeholder="e.g. Annual pest management programme" onchange="A.docSet('quotes','${q.id}','title',this.value)"></div>
-      <div class="field"><label>Date</label><input type="date" ${locked ? 'disabled' : ''} value="${esc(q.date)}" onchange="A.docSet('quotes','${q.id}','date',this.value)"></div>
-      <div class="field"><label>Valid until</label><input type="date" ${locked ? 'disabled' : ''} value="${esc(q.validUntil)}" onchange="A.docSet('quotes','${q.id}','validUntil',this.value)"></div>
-      <div class="field full"><label>Scope / site findings</label><textarea rows="3" ${locked ? 'disabled' : ''} placeholder="Summary of inspection findings and proposed treatment programme" onchange="A.docSet('quotes','${q.id}','scope',this.value)">${esc(q.scope || '')}</textarea></div></div></div>
-    <div class="card card-flush"><h3>Line items</h3>${itemsEditor('quotes', q, locked)}</div>
-    <div class="card"><div class="field"><label>Terms &amp; conditions</label><textarea rows="4" ${locked ? 'disabled' : ''} onchange="A.docSet('quotes','${q.id}','terms',this.value)">${esc(q.terms || '')}</textarea></div></div>
-    ${q.status === 'Accepted' ? `<div class="card"><h3>Next steps</h3><p class="muted small" style="margin-top:0">Turn this won quotation into a service contract (auto-schedules visits) or bill it directly.</p>${btn('Create contract', `A.contractFromQuote('${q.id}')`, 'btn-primary', 'contract')} ${btn('Create invoice', `A.invoiceFromQuote('${q.id}')`, '', 'invoice')}</div>` : ''}
-    ${!locked ? `<div style="text-align:right">${btn('Delete quotation', `A.docDelete('quotes','${q.id}')`, 'btn-danger btn-ghost', 'trash')}</div>` : ''}`,
-  };
-};
-
 /* ---------- Invoices ---------- */
 function invoiceTable(list, compact = false) {
   if (!list.length) return empty('No invoices.');
@@ -783,8 +765,8 @@ VIEWS.invoice = id => {
   const total = invoiceTotals(inv).total;
   const actions = [btn('Print / PDF', `A.printInvoice('${inv.id}')`, 'btn-primary', 'print')];
   if (c.phone && !locked) actions.push(linkBtn(st === 'Overdue' ? 'Payment reminder' : 'WhatsApp', waLink(c.phone, st === 'Overdue'
-    ? `Hi ${c.contact || c.name}, a friendly reminder that invoice ${inv.no} (${money(total)}) was due on ${fmtDate(inv.dueDate)}. ${db.settings.bank ? 'Payment details: ' + db.settings.bank + '. ' : ''}Kindly let us know once payment is made. Thank you! — ${db.settings.company}`
-    : `Hi ${c.contact || c.name}, please find invoice ${inv.no} for ${money(total)}, due ${fmtDate(inv.dueDate)}. ${db.settings.bank ? 'Payment details: ' + db.settings.bank + '. ' : ''}Thank you! — ${db.settings.company}`), '', 'wa', true));
+    ? `Hi ${c.contact || c.name}, a friendly reminder that invoice ${inv.no} (${money(total)}) was due on ${fmtDate(inv.dueDate)}. ${bankLine() ? 'Payment details: ' + bankLine() + '. ' : ''}Kindly let us know once payment is made. Thank you! — ${db.settings.company}`
+    : `Hi ${c.contact || c.name}, please find invoice ${inv.no} for ${money(total)}, due ${fmtDate(inv.dueDate)}. ${bankLine() ? 'Payment details: ' + bankLine() + '. ' : ''}Thank you! — ${db.settings.company}`), '', 'wa', true));
   if (!locked) actions.push(btn('Record payment', `A.payInvoice('${inv.id}')`, 'btn-ok', 'check'));
   if (inv.status === 'Paid') actions.push(btn('Mark unpaid', `A.docSet('invoices','${inv.id}','status','Unpaid');rerender()`, 'btn-ghost'));
   return {
@@ -900,21 +882,26 @@ function chemSummary(jobs) {
 
 /* ---------- Settings ---------- */
 const SETTINGS_FIELDS = [
-  { name: 'company', label: 'Company name', required: true },
-  { name: 'tagline', label: 'Tagline', placeholder: 'Serving Sabah Since 1991' },
+  { name: 'company', label: 'Registered company name', required: true, hint: 'Printed on quotations, invoices and reports.' },
+  { name: 'brandName', label: 'Brand name (logo wordmark)', placeholder: 'KK Pest Control' },
+  { name: 'tagline', label: 'Logo tagline', placeholder: 'Serving Sabah Since 1991' },
+  { name: 'docTagline', label: 'Letterhead tagline', placeholder: 'Licensed pest management specialists since 1991' },
   { name: 'regNo', label: 'Company reg. no. (SSM)' },
   { name: 'licenseNo', label: 'Pest control licence no.' },
   { name: 'phone', label: 'Phone / WhatsApp', type: 'tel' },
   { name: 'email', label: 'Email', type: 'email' },
   { name: 'website', label: 'Website' },
-  { name: 'address', label: 'Address', type: 'textarea', rows: 2 },
-  { name: 'bank', label: 'Bank details for payment', placeholder: 'e.g. Maybank 5123-4567-8901 · KK Pest Control', full: true },
+  { name: 'address', label: 'Address (one line each)', type: 'textarea', rows: 3 },
+  { name: 'addressShort', label: 'Address on one line (page footer)', full: true },
+  { name: 'bankName', label: 'Bank', placeholder: 'Maybank' },
+  { name: 'bankAccount', label: 'Account no.' },
+  { name: 'bankAccountName', label: 'Account name', full: true },
   { name: 'taxLabel', label: 'Tax label', placeholder: 'SST' },
   { name: 'taxRate', label: 'Default tax rate (%)', type: 'number', step: '0.1', min: 0, hint: 'Set to 0 if not SST-registered.' },
   { name: 'paymentDays', label: 'Invoice payment terms (days)', type: 'number', min: 0 },
   { name: 'quoteValidDays', label: 'Quotation validity (days)', type: 'number', min: 0 },
   { name: 'skipSunday', label: 'Scheduling', type: 'checkbox', text: 'Move contract visits that fall on Sunday to Monday' },
-  { name: 'quoteTerms', label: 'Default quotation terms', type: 'textarea', rows: 4 },
+  { name: 'quoteTerms', label: 'Default quotation terms (one per line; {days} = validity)', type: 'textarea', rows: 5 },
   { name: 'invoiceTerms', label: 'Default invoice notes', type: 'textarea', rows: 2 },
 ];
 VIEWS.settings = () => {
@@ -943,7 +930,7 @@ VIEWS.settings = () => {
  * ============================================================ */
 function brandLockup() {
   const s = db.settings;
-  return `<div class="lockup"><img class="lockup-mark" src="${LOGO_MARK_SRC}" alt=""><div class="lockup-text"><div class="lockup-word">${esc((s.company || 'KK Pest Control').toUpperCase())}</div>${s.tagline ? `<div class="lockup-tag">${esc(s.tagline)}</div>` : ''}</div></div>`;
+  return `<div class="lockup"><img class="lockup-mark" src="${LOGO_MARK_SRC}" alt=""><div class="lockup-text"><div class="lockup-word">${esc((s.brandName || s.company || 'KK Pest Control').toUpperCase())}</div>${s.tagline ? `<div class="lockup-tag">${esc(s.tagline)}</div>` : ''}</div></div>`;
 }
 function docHeader(title, rightLines = []) {
   const s = db.settings;
@@ -953,8 +940,16 @@ function docHeader(title, rightLines = []) {
     <div class="doc-title"><h2>${esc(title)}</h2>${rightLines.map(l => `<p>${l}</p>`).join('')}</div></div>`;
 }
 const docFoot = () => `<div class="foot">${esc(db.settings.company)} · Generated ${esc(new Date().toLocaleString('en-MY'))}</div>`;
-function printHTML(html) {
+function printHTML(html, opts = {}) {
   const el = $('#print');
+  // Multi-page documents get the company address and page number printed at the foot of every page
+  $('#pageStyle')?.remove();
+  if (opts.pageFooter) {
+    const st = db.settings, line = [st.company, st.addressShort || String(st.address || '').split('\n').map(x => x.trim()).filter(Boolean).join(', ')].filter(Boolean).join('  |  ').replace(/["\\]/g, '');
+    const tag = document.createElement('style'); tag.id = 'pageStyle';
+    tag.textContent = `@media print { @page { margin: 12mm 13mm 18mm; @bottom-center { content: "${line}\\A Page " counter(page); white-space: pre; text-align: center; font: 7.5pt Helvetica, Arial, sans-serif; color: #666; } } .q-foot { display: none !important; } }`;
+    document.head.appendChild(tag);
+  }
   el.innerHTML = `<div class="print-bar">${btn('Close', 'A.closePrint()')}${btn('Print / Save as PDF', 'window.print()', 'btn-primary', 'print')}</div>${html}`;
   el.classList.add('show'); el.scrollTop = 0;
 }
@@ -982,22 +977,14 @@ function serviceReportHTML(j) {
 function itemsDocHTML(doc) {
   const t = docTotals(doc.items, doc.discount, doc.taxRate);
   return `<table><thead><tr><th style="width:30px">#</th><th>Description</th><th style="width:50px">Qty</th><th style="width:100px">Unit price</th><th style="width:110px">Amount</th></tr></thead><tbody>
-  ${doc.items.map((it, i) => `<tr><td>${i + 1}</td><td class="note">${esc(it.desc)}</td><td>${num(it.qty)}</td><td>${money(it.price)}</td><td>${money(it.qty * it.price)}</td></tr>`).join('')}</tbody></table>
+  ${doc.items.map((it, i) => `<tr><td>${i + 1}</td><td class="note">${it.title ? `<b>${esc(it.title)}</b>\n` : ''}${esc(it.desc)}</td><td>${num(it.qty)}</td><td>${money(it.price)}</td><td>${money(it.qty * it.price)}</td></tr>`).join('')}</tbody></table>
   <div class="totals" style="margin-left:auto;margin-top:8px"><div><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div><span>Discount</span><span>- ${money(t.discount)}</span></div>` : ''}${t.tax ? `<div><span>${esc(db.settings.taxLabel)} ${num(doc.taxRate)}%</span><span>${money(t.tax)}</span></div>` : ''}<div class="grand"><span>Total</span><span>${money(t.total)}</span></div></div>`;
 }
 function billToHTML(c) { return `<div><b>${esc(c.billingName || c.name)}</b>${c.regNo ? ` (${esc(c.regNo)})` : ''}<br>${esc(c.address)}<br>Attn: ${esc(c.contact)} ${esc(c.phone)}<br>${esc(c.email)}</div>`; }
-function quoteHTML(q) {
-  const c = byId('customers', q.customerId) || {};
-  return `<div class="doc">${docHeader('Quotation', [`<b>${esc(q.no)}</b>`, 'Date: ' + esc(fmtDate(q.date)), 'Valid until: ' + esc(fmtDate(q.validUntil))])}
-  <div class="meta"><div style="display:block"><b style="display:block">Prepared for</b>${billToHTML(c)}</div><div style="display:block"><b style="display:block">Subject</b>${esc(q.title || 'Pest control services')}</div></div>
-  ${q.scope ? `<h4>Scope of work</h4><div class="note">${esc(q.scope)}</div>` : ''}<h4>Pricing</h4>${itemsDocHTML(q)}
-  ${q.terms ? `<h4>Terms &amp; conditions</h4><div class="note">${esc(q.terms)}</div>` : ''}
-  <div class="sign"><div>${esc(db.settings.company)}<br><span style="color:#666">Authorised signature</span></div><div>Accepted by (name, signature, company stamp &amp; date)</div></div>${docFoot()}</div>`;
-}
 function invoiceHTML(inv) {
   const c = byId('customers', inv.customerId) || {}, s = db.settings;
   return `<div class="doc">${docHeader(inv.status === 'Paid' ? 'Invoice · Paid' : 'Invoice', [`<b>${esc(inv.no)}</b>`, 'Date: ' + esc(fmtDate(inv.date)), 'Due: ' + esc(fmtDate(inv.dueDate)), inv.ref ? 'Ref: ' + esc(inv.ref) : ''])}
-  <div class="meta"><div style="display:block"><b style="display:block">Bill to</b>${billToHTML(c)}</div><div style="display:block">${s.bank ? `<b style="display:block">Payment details</b>${esc(s.bank)}` : ''}</div></div>
+  <div class="meta"><div style="display:block"><b style="display:block">Bill to</b>${billToHTML(c)}</div><div style="display:block">${bankLines().length ? `<b style="display:block">Payment details</b>${bankLines().map(esc).join('<br>')}` : ''}</div></div>
   <h4>Details</h4>${itemsDocHTML(inv)}${inv.notes ? `<h4>Notes</h4><div class="note">${esc(inv.notes)}</div>` : ''}
   ${inv.status === 'Paid' ? `<p><b>Payment received ${esc(fmtDate(inv.paidDate))}</b> via ${esc(inv.payMethod || '')} ${esc(inv.payRef || '')}. Thank you.</p>` : ''}${docFoot()}</div>`;
 }
@@ -1045,7 +1032,7 @@ function trendReportHTML(customerId, from, to) {
 const A = window.A = {
   toggleNav(force) { document.body.classList.toggle('nav-open', force ?? !document.body.classList.contains('nav-open')); },
   closeModal,
-  closePrint() { const el = $('#print'); el.classList.remove('show'); el.innerHTML = ''; },
+  closePrint() { const el = $('#print'); el.classList.remove('show'); el.innerHTML = ''; $('#pageStyle')?.remove(); },
   dismissWelcome() { db.firstRun = false; save(); rerender(); },
   loadDemo() {
     const run = () => { db = buildDemo(); save(); toast('Demo data loaded'); go('#/dashboard'); };
@@ -1272,11 +1259,6 @@ const A = window.A = {
   printContract(id) { printHTML(contractHTML(byId('contracts', id))); },
 
   /* Quotes & invoices */
-  newQuote(customerId) {
-    if (!db.customers.length) { toast('Add the customer or prospect first', 'error'); A.customerForm(); return; }
-    const q = { id: uid(), no: nextNo('quote'), customerId: customerId || db.customers[0].id, date: today(), validUntil: addDays(today(), Number(db.settings.quoteValidDays) || 30), status: 'Draft', title: '', scope: '', items: [{ desc: '', qty: 1, price: 0 }], discount: 0, taxRate: Number(db.settings.taxRate) || 0, terms: db.settings.quoteTerms };
-    db.quotes.push(q); save(); go('#/quote/' + q.id);
-  },
   newInvoice(customerId, items, extra = {}) {
     if (!db.customers.length) { toast('Add a customer first', 'error'); return; }
     const inv = { id: uid(), no: nextNo('invoice'), customerId: customerId || db.customers[0].id, date: today(), dueDate: addDays(today(), Number(db.settings.paymentDays) || 30), status: 'Unpaid', items: items || [{ desc: '', qty: 1, price: 0 }], discount: 0, taxRate: Number(db.settings.taxRate) || 0, notes: db.settings.invoiceTerms, ...extra };
@@ -1304,13 +1286,13 @@ const A = window.A = {
     toast('Quotation won. Create the contract below.');
   },
   docSet(kind, id, k, v) { const d = byId(kind, id); d[k] = v; save(); if (['discount', 'taxRate'].includes(k)) rerender(); },
-  itemSet(kind, id, i, k, v) { const d = byId(kind, id); d.items[i][k] = k === 'desc' ? v : Number(v) || 0; save(); if (k !== 'desc') rerender(); },
-  itemAdd(kind, id) { byId(kind, id).items.push({ desc: '', qty: 1, price: 0 }); save(); rerender(); },
+  itemSet(kind, id, i, k, v) { const d = byId(kind, id); const text = k === 'desc' || k === 'title'; d.items[i][k] = text ? v : Number(v) || 0; save(); if (!text) rerender(); },
+  itemAdd(kind, id) { byId(kind, id).items.push({ title: '', desc: '', qty: 1, price: 0 }); save(); rerender(); },
   itemDel(kind, id, i) { byId(kind, id).items.splice(i, 1); save(); rerender(); },
   itemPreset(kind, id, idx) {
     if (idx === '') return;
     const d = byId(kind, id), p = SERVICE_PRESETS[idx];
-    if (d.items.length === 1 && !d.items[0].desc && !d.items[0].price) d.items = [];
+    if (d.items.length === 1 && !d.items[0].desc && !d.items[0].title && !d.items[0].price) d.items = [];
     d.items.push({ ...p }); save(); rerender();
   },
   docDelete(kind, id) {
@@ -1331,7 +1313,6 @@ const A = window.A = {
       onSave: d => { Object.assign(inv, d, { status: 'Paid' }); save(); toast('Payment recorded'); rerender(); },
     });
   },
-  printQuote(id) { printHTML(quoteHTML(byId('quotes', id))); },
   printInvoice(id) { printHTML(invoiceHTML(byId('invoices', id))); },
 
   /* Chemicals */
@@ -1572,9 +1553,9 @@ function buildDemo() {
     j.invoiceId = inv.id; db.invoices.push(inv);
   });
 
-  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: cafe.id, date: addDays(t, -5), validUntil: addDays(t, 25), status: 'Sent', title: 'Café pest management programme (12 months)', scope: 'Site survey found cockroach activity at bar counter and rodent entry gaps at the back door. Proposed: monthly general pest control with 6 rodent bait stations and 1 insect light trap.', items: [{ ...SERVICE_PRESETS[2], price: 160 }, { ...SERVICE_PRESETS[4], qty: 6 }, { ...SERVICE_PRESETS[5] }], discount: 100, taxRate: 0, terms: db.settings.quoteTerms });
-  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: house.id, date: t, validUntil: addDays(t, 30), status: 'Draft', title: 'Drywood termite treatment', scope: 'Localised drywood termite infestation at bedroom door frame and kitchen cabinet.', items: [{ ...SERVICE_PRESETS[6] }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
-  db.quotes.push({ id: uid(), no: nextNo('quote'), customerId: ware.id, date: addMonths(t, -8), validUntil: addMonths(t, -7), status: 'Accepted', title: 'Warehouse rodent control', scope: '', items: [{ desc: 'Monthly rodent & crawling insect control', qty: 12, price: 520 }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
+  db.quotes.push({ id: uid(), no: nextQuoteRef(addDays(t, -5)), customerId: cafe.id, date: addDays(t, -5), validDays: 30, toLines: 'Premises: Gaya Street outlet\nPest management programme', validUntil: addDays(t, 25), status: 'Sent', title: 'Café pest management programme (12 months)', scope: 'Site survey found cockroach activity at bar counter and rodent entry gaps at the back door. Proposed: monthly general pest control with 6 rodent bait stations and 1 insect light trap.', items: [{ ...SERVICE_PRESETS[2], price: 160 }, { ...SERVICE_PRESETS[4], qty: 6 }, { ...SERVICE_PRESETS[5] }], discount: 100, taxRate: 0, terms: db.settings.quoteTerms });
+  db.quotes.push({ id: uid(), no: nextQuoteRef(t), customerId: house.id, date: t, validDays: 30, toLines: 'Premises: Taman Luyang Phase 3\nDrywood termite treatment', validUntil: addDays(t, 30), status: 'Draft', title: 'Drywood termite treatment', scope: 'Localised drywood termite infestation at bedroom door frame and kitchen cabinet.', items: [{ ...SERVICE_PRESETS[6] }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
+  db.quotes.push({ id: uid(), no: nextQuoteRef(addMonths(t, -8)), customerId: ware.id, date: addMonths(t, -8), validDays: 30, validUntil: addMonths(t, -7), status: 'Accepted', title: 'Warehouse rodent control', scope: '', items: [{ title: 'Monthly rodent & crawling insect control', desc: 'Per monthly visit.', qty: 12, price: 520 }], discount: 0, taxRate: 0, terms: db.settings.quoteTerms });
 
   const result = db; db = prev; return result;
 }
