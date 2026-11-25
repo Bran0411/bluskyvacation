@@ -78,5 +78,5 @@ The location search and live map are covered across PRs 3–5. Before PR 8, I'll
 
 ## What I need from you
 1. **Repository:** `kkpestsystem` is created. Give Claude access to it (GitHub → Settings → Applications → Claude → Configure → add kkpestsystem).
-2. **Domain:** the app will be at **https://kkpestctrl.com**: the office at `kkpestctrl.com/` and the technician app at `kkpestctrl.com/tech.html`. Tell me who manages kkpestctrl.com's DNS (Cloudflare or another provider). If any website or email already uses kkpestctrl.com, tell me before PR 8.
+2. **Domain:** kkpestctrl.com is the public customer website and stays as it is. The system goes on a subdomain, proposed **app.kkpestctrl.com**: the office at `app.kkpestctrl.com/` and the technician app at `app.kkpestctrl.com/tech.html`. Please confirm the name, and tell me where kkpestctrl.com's DNS is managed, so the new record is added without touching the website or email.
 3. **Decisions:** points 5 and 6 under conflicts, A1–A5, and gaps 3 and 4.
