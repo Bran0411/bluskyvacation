@@ -4,7 +4,7 @@
 Most of the merge has **already been built** in an earlier working session. It currently lives on a branch of the **Blue Sky Vacation** repository, as one large change. You have not reviewed it, and it is not on GitHub: every push from that session was refused (403).
 
 This plan proposes redoing it the way your rules require:
-- in its own **private** KK Pest Control repository
+- in its own **private** KK Pest Control repository, `kkpestsystem`
 - `main` starts as PestOps before the merge
 - the existing work is split into the 8 small PRs you listed, each reviewed and merged by you
 
@@ -77,6 +77,6 @@ Nothing reaches `main` or goes live without your merge.
 The location search and live map are covered across PRs 3–5. Before PR 8, I'll do a final review covering security, PDPA, mobile camera/GPS and storage.
 
 ## What I need from you
-1. **Repository:** create a private GitHub repo (suggested name `kkpestctrl-app`) and give Claude access. Until then I can't open any PRs.
-2. **Domain:** confirm **app.kkpestctrl.com**, and tell me who manages kkpestctrl.com's DNS (Cloudflare or another provider).
+1. **Repository:** `kkpestsystem` is created. Give Claude access to it (GitHub → Settings → Applications → Claude → Configure → add kkpestsystem).
+2. **Domain:** the app will be at **https://kkpestctrl.com**: the office at `kkpestctrl.com/` and the technician app at `kkpestctrl.com/tech.html`. Tell me who manages kkpestctrl.com's DNS (Cloudflare or another provider). If any website or email already uses kkpestctrl.com, tell me before PR 8.
 3. **Decisions:** points 5 and 6 under conflicts, A1–A5, and gaps 3 and 4.
