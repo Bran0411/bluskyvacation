@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#161816">
+<link rel="icon" href="logo-sm.png" type="image/png">
+<link rel="apple-touch-icon" href="logo-192.png">
+<title>KK PestOps — Office</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-plate" id="brandLockup"></div>
+      <div class="brand-sub">PestOps · Operations System</div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="sidebar-foot">Data is saved on this device. <a href="#/settings">Back up regularly</a>.</div>
+  </aside>
+  <div id="scrim" onclick="A.toggleNav(false)"></div>
+  <div id="shell">
+    <header id="topbar">
+      <button class="icon-btn menu-btn" onclick="A.toggleNav()" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <img class="top-logo" id="topLogo" src="logo-sm.png" alt="KK Pest Control">
+      <h1 id="pageTitle">Dashboard</h1>
+      <div id="pageActions"></div>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" onclick="A.closeModal()" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+<div id="gate" hidden></div>
+<div id="toasts"></div>
+<div id="print"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+<script src="place.js"></script>
+<script src="quote.js"></script>
+<script src="cloud.js"></script>
+</body>
+</html>
